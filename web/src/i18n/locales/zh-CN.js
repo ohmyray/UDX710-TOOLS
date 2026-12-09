@@ -72,6 +72,9 @@
     terminal: 'Web终端',
     usb: 'USB模式',
     plugins: '插件商城',
+    process: '进程查看',
+    firewall: '端口与防火墙',
+    disk: '磁盘空间',
     settings: '系统设置'
   },
 

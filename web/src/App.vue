@@ -183,6 +183,9 @@ const pageComponents = {
   terminal: defineAsyncComponent(() => import('./components/WebTerminal.vue')),
   usb: defineAsyncComponent(() => import('./components/UsbMode.vue')),
   plugins: defineAsyncComponent(() => import('./components/PluginStore.vue')),
+  process: defineAsyncComponent(() => import('./components/Processes.vue')),
+  firewall: defineAsyncComponent(() => import('./components/Firewall.vue')),
+  disk: defineAsyncComponent(() => import('./components/DiskSpace.vue')),
   settings: defineAsyncComponent(() => import('./components/SystemSettings.vue'))
 }
 const currentPageComponent = computed(() => pageComponents[activeMenu.value])
@@ -285,6 +288,9 @@ const menuItems = [
   { id: 'terminal', labelKey: 'menu.terminal', icon: 'fa-desktop', color: 'from-slate-500 to-gray-400' },
   { id: 'usb', labelKey: 'menu.usb', icon: ['fab', 'usb'], color: 'from-purple-500 to-pink-400' },
   { id: 'plugins', labelKey: 'menu.plugins', icon: 'fa-puzzle-piece', color: 'from-violet-500 to-purple-400' },
+  { id: 'process', labelKey: 'menu.process', icon: 'fa-list', color: 'from-indigo-500 to-violet-400' },
+  { id: 'firewall', labelKey: 'menu.firewall', icon: 'fa-shield-halved', color: 'from-cyan-500 to-blue-500' },
+  { id: 'disk', labelKey: 'menu.disk', icon: 'fa-database', color: 'from-blue-500 to-cyan-400' },
   { id: 'settings', labelKey: 'menu.settings', icon: 'fa-sliders-h', color: 'from-orange-500 to-amber-400' }
 ]
 
@@ -293,7 +299,7 @@ const menuGroups = [
   { label: '概览', ids: ['monitor', 'traffic'] },
   { label: '连接', ids: ['network', 'netif', 'apn', 'advanced', 'sms', 'battery'] },
   { label: '工具', ids: ['rathole', 'ipv6proxy', 'update', 'at', 'terminal', 'usb', 'plugins'] },
-  { label: '系统', ids: ['settings'] }
+  { label: '系统', ids: ['process', 'firewall', 'disk', 'settings'] }
 ]
 const groupedMenus = menuGroups.map(group => ({
   label: group.label,

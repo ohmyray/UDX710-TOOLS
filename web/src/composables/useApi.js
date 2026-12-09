@@ -394,6 +394,26 @@ export async function executeShell(command) {
   })
 }
 
+// 获取磁盘分区使用情况
+export async function getDiskUsage() {
+  return executeShell('df -h')
+}
+
+// 获取系统进程列表
+export async function getProcessList() {
+  return executeShell('ps w')
+}
+
+// 获取监听端口
+export async function getListeningPorts() {
+  return executeShell('netstat -lntu')
+}
+
+// 获取自定义防火墙规则
+export async function getFirewallRules() {
+  return executeShell('iptables -L INPUT_SERVICE_CUST_ACL -n --line-numbers')
+}
+
 // 获取插件列表
 export async function getPluginList() {
   return request('/api/plugins')
