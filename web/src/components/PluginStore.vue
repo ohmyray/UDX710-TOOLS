@@ -1,4 +1,5 @@
 <script setup>
+import * as Vue from 'vue'
 import { PluginCard, PluginStatus, PluginBtn } from './plugin'
 import { useToast } from '../composables/useToast'
 import { useConfirm } from '../composables/useConfirm'
@@ -610,21 +611,30 @@ let currentPluginDef = null
 
 // 插件组件实例（用于销毁时清理）
 let pluginAppInstance = null
+let renderSeq = 0
+let compilerPromise = null
+
+// 编译器只在插件页加载
+function loadCompiler() {
+  if (!compilerPromise) compilerPromise = import('@vue/compiler-dom')
+  return compilerPromise
+}
 
 // 渲染插件模板
 function renderPluginTemplate(container, template, data) {
+  const seq = ++renderSeq
   // 清理之前的Vue实例
   if (pluginAppInstance) {
     pluginAppInstance.unmount()
     pluginAppInstance = null
   }
-  
+
   // 检测是否使用了plugin-xxx组件
   const hasPluginComponents = /<plugin-(card|status|btn)/i.test(template)
-  
+
   if (hasPluginComponents) {
     // 使用Vue运行时编译渲染组件
-    renderWithVueComponents(container, template, data)
+    renderWithVueComponents(container, template, data, seq)
   } else {
     // 使用原有的简单HTML渲染
     renderSimpleHtml(container, template, data)
@@ -632,14 +642,19 @@ function renderPluginTemplate(container, template, data) {
 }
 
 // 使用Vue组件渲染模板
-function renderWithVueComponents(container, template, data) {
+async function renderWithVueComponents(container, template, data, seq) {
   // 关键修复：直接将$api注入到pluginData.value，而不是创建新对象
   // 这样v-model更新的就是pluginData.value本身，而不是副本
   pluginData.value.$api = pluginAPI
-  
+
+  const { compile } = await loadCompiler()
+  if (seq !== renderSeq) return
+  const { code } = compile(template, { mode: 'function' })
+  const render = new Function('Vue', code)(Vue)
+
   // 创建动态组件
   const DynamicPlugin = {
-    template: template,
+    render,
     components: {
       'plugin-card': PluginCard,
       'plugin-status': PluginStatus,

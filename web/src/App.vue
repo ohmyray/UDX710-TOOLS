@@ -3,7 +3,7 @@ import { isLoggedIn, authGetStatus, clearAuthToken, authLogin, getSecurityStatus
 import { useToast } from './composables/useToast'
 
 // i18n
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const { success, error: showError } = useToast()
 
 // 登录状态
@@ -165,13 +165,6 @@ function handleAuthRequired() {
   showLoginModal.value = true
 }
 
-// 切换语言
-function toggleLocale() {
-  const newLocale = locale.value === 'zh-CN' ? 'en-US' : 'zh-CN'
-  locale.value = newLocale
-  localStorage.setItem('locale', newLocale)
-}
-
 // 当前激活的菜单
 const activeMenu = ref('monitor')
 const pageComponents = {
@@ -295,6 +288,19 @@ const menuItems = [
   { id: 'settings', labelKey: 'menu.settings', icon: 'fa-sliders-h', color: 'from-orange-500 to-amber-400' }
 ]
 
+const menuMap = Object.fromEntries(menuItems.map(item => [item.id, item]))
+const menuGroups = [
+  { label: '概览', ids: ['monitor', 'traffic'] },
+  { label: '连接', ids: ['network', 'netif', 'apn', 'advanced', 'sms', 'battery'] },
+  { label: '工具', ids: ['rathole', 'ipv6proxy', 'update', 'at', 'terminal', 'usb', 'plugins'] },
+  { label: '系统', ids: ['settings'] }
+]
+const groupedMenus = menuGroups.map(group => ({
+  label: group.label,
+  items: group.ids.map(id => menuMap[id])
+}))
+const bottomMenus = ['monitor', 'network', 'traffic', 'plugins', 'settings'].map(id => menuMap[id])
+
 // 获取系统信息
 async function fetchSystemInfo() {
   if (!isAuthenticated.value) return
@@ -364,134 +370,73 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- 加载状态 -->
-  <div v-if="authChecking" class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/30 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 flex items-center justify-center">
-    <div class="text-center">
-      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/30 animate-pulse">
-        <font-awesome-icon icon="wifi" class="text-white text-2xl" />
-      </div>
-      <p class="text-slate-500 dark:text-white/50">{{ t('common.loading') }}</p>
-    </div>
+  <div v-if="authChecking" class="ui-boot">
+    <div class="ui-boot-logo"><font-awesome-icon icon="wifi" /></div>
+    <div class="ui-boot-title">5G-MIFI</div>
+    <div class="ui-boot-sub">{{ t('common.loading') }}</div>
   </div>
 
-  <!-- 主界面 -->
-  <div v-else class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/30 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 flex transition-all duration-500">
+  <div v-else class="ui-workspace">
     
-    <!-- 登录弹窗遮罩 -->
     <Transition name="modal-backdrop">
-      <div 
-        v-if="showLoginModal"
-        class="fixed inset-0 z-[100] flex items-center justify-center p-4"
-      >
-        <!-- 毛玻璃背景 -->
-        <div class="absolute inset-0 bg-slate-900/60 dark:bg-black/70 backdrop-blur-md"></div>
-        
-        <!-- 登录弹窗 -->
-        <Transition name="modal-content">
-          <div 
-            v-if="showLoginModal"
-            class="relative w-full max-w-md"
-          >
-            <!-- 弹窗卡片 -->
-            <div class="bg-white/95 dark:bg-slate-800/95 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/20 dark:border-white/10 overflow-hidden">
-              <!-- 内容区 -->
-              <div class="p-8">
-                <!-- Logo -->
-                <div class="text-center mb-8">
-                  <div class="w-20 h-20 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-xl shadow-blue-500/30">
-                    <font-awesome-icon icon="wifi" class="text-white text-3xl" />
-                  </div>
-                  <h1 class="text-2xl font-bold text-slate-900 dark:text-white">{{ t('header.title') }}</h1>
-                  <p class="text-slate-500 dark:text-white/50 mt-1">{{ t('auth.welcomeBack') }}</p>
-                </div>
-                
-                <!-- 登录表单 -->
-                <form @submit.prevent="handleLogin" class="space-y-6">
-                  <!-- 密码输入 -->
-                  <div>
-                    <label class="block text-slate-600 dark:text-white/60 text-sm font-medium mb-2">
-                      <font-awesome-icon icon="lock" class="mr-2" />
-                      {{ t('auth.password') }}
-                    </label>
-                    <div class="relative">
-                      <input 
-                        :type="showPassword ? 'text' : 'password'" 
-                        v-model="loginPassword"
-                        :placeholder="t('auth.enterPassword')"
-                        class="w-full px-4 py-4 pr-12 bg-slate-100 dark:bg-white/10 border-2 border-transparent rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/30 focus:border-blue-500 focus:bg-white dark:focus:bg-white/5 transition-all text-lg"
-                        autofocus
-                      >
-                      <button 
-                        type="button"
-                        @click.stop.prevent="showPassword = !showPassword"
-                        class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-400 dark:text-white/30 hover:text-slate-600 dark:hover:text-white/60 z-10 select-none"
-                        tabindex="-1"
-                      >
-                        <span class="relative w-5 h-5 flex items-center justify-center">
-                          <font-awesome-icon icon="eye" class="absolute transition-all duration-200" :class="showPassword ? 'opacity-0 scale-75' : 'opacity-100 scale-100'" />
-                          <font-awesome-icon icon="eye-slash" class="absolute transition-all duration-200" :class="showPassword ? 'opacity-100 scale-100' : 'opacity-0 scale-75'" />
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                  
-                  <!-- 记住密码 -->
-                  <label class="flex items-center cursor-pointer group">
-                    <div class="relative">
-                      <input 
-                        type="checkbox" 
-                        v-model="rememberPassword"
-                        class="sr-only peer"
-                      >
-                      <div class="w-5 h-5 bg-slate-200 dark:bg-white/10 rounded-md border-2 border-slate-300 dark:border-white/20 peer-checked:bg-blue-500 peer-checked:border-blue-500 transition-all flex items-center justify-center">
-                        <font-awesome-icon 
-                          v-if="rememberPassword" 
-                          icon="check" 
-                          class="text-white text-xs"
-                        />
-                      </div>
-                    </div>
-                    <span class="ml-3 text-slate-600 dark:text-white/60 text-sm group-hover:text-slate-900 dark:group-hover:text-white/80 transition-colors">
-                      {{ t('auth.rememberPassword') || '记住密码' }}
-                    </span>
-                  </label>
-                  
-                  <!-- 登录按钮 -->
-                  <button 
-                    type="submit"
-                    :disabled="loggingIn || !loginPassword"
-                    class="w-full py-4 bg-gradient-to-r from-blue-500 to-cyan-400 text-white font-bold text-lg rounded-xl hover:shadow-lg hover:shadow-blue-500/30 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:shadow-none"
+      <div v-if="showLoginModal" class="ui-login-overlay">
+        <Transition name="modal-content" appear>
+          <div class="ui-login-card">
+            <section class="ui-login-brand">
+              <div class="ui-login-mark"><font-awesome-icon icon="wifi" /></div>
+              <h1>5G-MIFI</h1>
+              <p>{{ t('header.subtitle') }}</p>
+              <ul class="ui-login-features">
+                <li><font-awesome-icon icon="gauge-high" /> 实时设备监控</li>
+                <li><font-awesome-icon icon="network-wired" /> 多网络管理</li>
+                <li><font-awesome-icon icon="puzzle-piece" /> 插件扩展能力</li>
+              </ul>
+            </section>
+            <section class="ui-login-form">
+              <h2>{{ t('auth.welcomeBack') }}</h2>
+              <p>{{ t('auth.loginToContinue') }}</p>
+              <form @submit.prevent="handleLogin">
+                <label class="ui-field-label">{{ t('auth.password') }}</label>
+                <div class="ui-password-field">
+                  <font-awesome-icon icon="lock" />
+                  <input
+                    :type="showPassword ? 'text' : 'password'"
+                    v-model="loginPassword"
+                    :placeholder="t('auth.enterPassword')"
+                    autofocus
                   >
-                    <font-awesome-icon 
-                      :icon="loggingIn ? 'spinner' : 'sign-in-alt'" 
-                      :class="loggingIn ? 'animate-spin' : ''"
-                      class="mr-2"
-                    />
-                    {{ loggingIn ? t('auth.loggingIn') : t('auth.login') }}
-                  </button>
-                </form>
-                
-                <!-- 忘记密码链接 -->
-                <div class="mt-4 text-center">
-                  <button 
-                    type="button" 
-                    @click="showLoginModal = false; showForgotModal = true"
-                    class="text-blue-500 hover:text-blue-400 text-sm inline-flex items-center gap-2 transition-colors"
+                  <button
+                    type="button"
+                    :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+                    @click.stop.prevent="showPassword = !showPassword"
                   >
-                    <font-awesome-icon icon="question-circle" />
-                    {{ t('auth.forgotPassword') }}
+                    <font-awesome-icon :icon="showPassword ? 'eye-slash' : 'eye'" />
                   </button>
                 </div>
-              </div>
-              
-              <!-- 底部提示 -->
-              <div class="px-8 py-4 bg-slate-50 dark:bg-white/5 border-t border-slate-200 dark:border-white/10">
-                <p class="text-center text-slate-500 dark:text-white/40 text-sm">
-                  <font-awesome-icon icon="shield-alt" class="mr-1" />
-                  {{ t('auth.loginToContinue') }}
-                </p>
-              </div>
-            </div>
+                <label class="ui-check-row">
+                  <input type="checkbox" v-model="rememberPassword">
+                  <span>{{ t('auth.rememberPassword') }}</span>
+                </label>
+                <button
+                  type="submit"
+                  class="ui-primary-btn"
+                  :disabled="loggingIn || !loginPassword"
+                >
+                  <font-awesome-icon
+                    :icon="loggingIn ? 'spinner' : 'sign-in-alt'"
+                    :spin="loggingIn"
+                  />
+                  {{ loggingIn ? t('auth.loggingIn') : t('auth.login') }}
+                </button>
+              </form>
+              <button
+                type="button"
+                class="ui-text-btn"
+                @click="showLoginModal = false; showForgotModal = true"
+              >
+                {{ t('auth.forgotPassword') }}
+              </button>
+            </section>
           </div>
         </Transition>
       </div>
@@ -504,176 +449,105 @@ onUnmounted(() => {
       @reset-success="handlePasswordResetSuccess"
     />
     
-    <!-- 移动端遮罩层 -->
-    <div 
-      v-if="isMobile && sidebarOpen"
-      class="fixed inset-0 bg-black/40 dark:bg-black/60 z-40 backdrop-blur-sm"
-      @click="sidebarOpen = false; lockBodyScroll(false)"
-    ></div>
+    <Transition name="fade">
+      <div v-if="isMobile && sidebarOpen" class="ui-drawer-backdrop" @click="toggleSidebar" />
+    </Transition>
 
-    <!-- 左侧侧边栏 -->
-    <aside 
-      class="fixed left-0 top-0 h-full z-50 transition-all duration-300 ease-in-out"
-      :class="[
-        isMobile 
-          ? (sidebarOpen ? 'w-64 translate-x-0' : 'w-64 -translate-x-full') 
-          : (sidebarCollapsed ? 'w-20' : 'w-64')
-      ]"
+    <aside
+      class="ui-sidebar"
+      :class="{
+        'is-collapsed': sidebarCollapsed && !isMobile,
+        'is-mobile': isMobile,
+        'is-open': sidebarOpen
+      }"
     >
-      <!-- 毛玻璃背景 -->
-      <div class="absolute inset-0 bg-gradient-to-b from-white via-slate-50/95 to-blue-50/90 dark:from-white/10 dark:via-white/5 dark:to-white/10 backdrop-blur-xl border-r border-slate-200/70 dark:border-white/10 shadow-xl shadow-slate-200/20 dark:shadow-black/20 transition-all duration-500"></div>
-      
-      <div class="relative h-full flex flex-col">
-        <!-- Logo区域 -->
-        <div class="p-4 md:p-6 border-b border-slate-200 dark:border-white/10">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/30">
-              <font-awesome-icon icon="wifi" class="text-white text-lg" />
-            </div>
-            <div v-show="!sidebarCollapsed || isMobile" class="overflow-hidden">
-              <h1 class="text-slate-900 dark:text-white font-bold text-lg whitespace-nowrap">{{ t('header.title') }}</h1>
-              <p class="text-slate-500 dark:text-white/50 text-xs">{{ t('header.subtitle') }}</p>
-            </div>
-          </div>
+      <div class="ui-brand">
+        <div class="ui-brand-mark"><font-awesome-icon icon="wifi" /></div>
+        <div v-show="!sidebarCollapsed || isMobile" class="ui-brand-text">
+          <strong>5G-MIFI</strong>
+          <span>管理中心</span>
         </div>
+        <button v-if="isMobile" class="ui-drawer-close" aria-label="关闭菜单" @click="toggleSidebar">
+          <font-awesome-icon icon="times" />
+        </button>
+      </div>
 
-        <!-- 导航菜单 -->
-        <nav class="flex-1 p-2 md:p-4 space-y-1 md:space-y-2 overflow-y-auto">
+      <nav class="ui-nav">
+        <div v-for="group in groupedMenus" :key="group.label" class="ui-nav-group">
+          <div v-show="!sidebarCollapsed || isMobile" class="ui-nav-label">{{ group.label }}</div>
           <button
-            v-for="item in menuItems"
+            v-for="item in group.items"
             :key="item.id"
+            class="ui-nav-item"
+            :class="{ 'is-active': activeMenu === item.id }"
+            :title="t(item.labelKey)"
             @click="handleMenuClick(item.id)"
-            class="w-full group relative overflow-hidden rounded-xl transition-all duration-300"
-            :class="[
-              activeMenu === item.id && (!sidebarCollapsed || isMobile) ? 'bg-gradient-to-r from-blue-100/80 to-indigo-100/60 dark:from-white/20 dark:to-white/10 shadow-md shadow-blue-200/30 dark:shadow-black/10' : '',
-              activeMenu !== item.id ? 'hover:bg-slate-100/80 dark:hover:bg-white/10' : ''
-            ]"
           >
-            <div class="flex items-center p-2 md:p-3" :class="(sidebarCollapsed && !isMobile) ? 'justify-center' : 'space-x-3'">
-              <div 
-                class="w-9 h-9 md:w-10 md:h-10 rounded-lg flex items-center justify-center transition-all duration-300 flex-shrink-0"
-                :class="activeMenu === item.id ? `bg-gradient-to-br ${item.color} shadow-lg` : 'bg-slate-200 dark:bg-white/5 group-hover:bg-slate-300 dark:group-hover:bg-white/10'"
-              >
-                <font-awesome-icon :icon="Array.isArray(item.icon) ? item.icon : item.icon.replace('fa-', '')" :class="activeMenu === item.id ? 'text-white' : 'text-slate-600 dark:text-white/60'" />
-              </div>
-              <span 
-                v-show="!sidebarCollapsed || isMobile"
-                class="font-medium transition-colors text-sm md:text-base"
-                :class="activeMenu === item.id ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-white/60 group-hover:text-slate-900 dark:group-hover:text-white/80'"
-              >
-                {{ t(item.labelKey) }}
-              </span>
-            </div>
-          </button>
-        </nav>
-
-        <!-- GitHub链接 -->
-        <div class="px-2 md:px-4 pb-2">
-          <a 
-            href="https://github.com/LeoChen-CoreMind/UDX710-TOOLS" 
-            target="_blank"
-            class="w-full group relative overflow-hidden rounded-xl transition-all duration-300 hover:bg-slate-100/80 dark:hover:bg-white/10 flex items-center p-2 md:p-3"
-            :class="(sidebarCollapsed && !isMobile) ? 'justify-center' : 'space-x-3'"
-          >
-            <div class="w-9 h-9 md:w-10 md:h-10 rounded-lg flex items-center justify-center transition-all duration-300 flex-shrink-0 bg-slate-200 dark:bg-white/5 group-hover:bg-gradient-to-br group-hover:from-gray-700 group-hover:to-gray-900">
-              <font-awesome-icon :icon="['fab', 'github']" class="text-slate-600 dark:text-white/60 group-hover:text-white" />
-            </div>
-            <span 
-              v-show="!sidebarCollapsed || isMobile"
-              class="font-medium transition-colors text-sm md:text-base text-slate-600 dark:text-white/60 group-hover:text-slate-900 dark:group-hover:text-white/80"
-            >
-              {{ t('header.openSource') }}
-            </span>
-          </a>
-        </div>
-
-        <!-- 底部折叠按钮 (仅桌面端显示) -->
-        <div v-if="!isMobile" class="p-4 border-t border-slate-200 dark:border-white/10">
-          <button 
-            @click="toggleSidebar"
-            class="w-full p-3 rounded-xl bg-slate-200 dark:bg-white/5 hover:bg-slate-300 dark:hover:bg-white/10 transition-colors flex items-center justify-center"
-          >
-            <font-awesome-icon :icon="sidebarCollapsed ? 'chevron-right' : 'chevron-left'" class="text-slate-600 dark:text-white/60" />
+            <font-awesome-icon :icon="Array.isArray(item.icon) ? item.icon : item.icon.replace('fa-', '')" />
+            <span v-show="!sidebarCollapsed || isMobile">{{ t(item.labelKey) }}</span>
           </button>
         </div>
+      </nav>
+
+      <div class="ui-sidebar-foot">
+        <a
+          class="ui-nav-item"
+          href="https://github.com/LeoChen-CoreMind/UDX710-TOOLS"
+          target="_blank"
+          :title="t('header.openSource')"
+        >
+          <font-awesome-icon :icon="['fab', 'github']" />
+          <span v-show="!sidebarCollapsed || isMobile">{{ t('header.openSource') }}</span>
+        </a>
+        <button class="ui-nav-item" title="退出登录" @click="handleLogout">
+          <font-awesome-icon icon="sign-out-alt" />
+          <span v-show="!sidebarCollapsed || isMobile">退出登录</span>
+        </button>
+        <button v-if="!isMobile" class="ui-collapse-btn" @click="toggleSidebar">
+          <font-awesome-icon :icon="sidebarCollapsed ? 'chevron-right' : 'chevron-left'" />
+          <span v-if="!sidebarCollapsed">收起侧栏</span>
+        </button>
       </div>
     </aside>
 
-    <!-- 主内容区 -->
-    <main 
-      class="flex-1 transition-all duration-300 w-full"
-      :class="isMobile ? 'ml-0' : (sidebarCollapsed ? 'ml-20' : 'ml-64')"
-    >
-      <!-- 顶部状态栏 -->
-      <header class="sticky top-0 z-30 px-3 md:px-6 py-2 md:py-4">
-        <div class="bg-white/90 dark:bg-white/10 backdrop-blur-xl rounded-xl md:rounded-2xl border border-slate-200/70 dark:border-white/10 px-3 md:px-6 py-3 md:py-4 shadow-lg shadow-slate-200/30 dark:shadow-black/20 transition-all duration-500">
-          <div class="flex items-center justify-between gap-2 md:gap-4">
-            <!-- 左侧：汉堡菜单 + 标题 -->
-            <div class="flex items-center space-x-3">
-              <!-- 汉堡菜单按钮 (仅移动端) -->
-              <button 
-                v-if="isMobile"
-                @click="toggleSidebar"
-                class="w-10 h-10 rounded-xl bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 transition-colors flex items-center justify-center flex-shrink-0"
-              >
-                <font-awesome-icon icon="bars" class="text-slate-700 dark:text-white/80" />
-              </button>
-              <div class="min-w-0">
-                <h2 class="text-lg md:text-2xl font-bold text-slate-900 dark:text-white truncate">
-                  {{ t(menuItems.find(m => m.id === activeMenu)?.labelKey) }}
-                </h2>
-                <p class="text-slate-500 dark:text-white/50 text-xs md:text-sm mt-0.5 md:mt-1 hidden sm:block">{{ t('header.realtimeMonitor') }}</p>
-              </div>
-            </div>
-            <!-- 右侧：状态信息 -->
-            <div class="flex items-center space-x-2 md:space-x-4 flex-shrink-0">
-              <!-- 状态指示器 -->
-              <div class="flex items-center space-x-1.5 md:space-x-2 px-2 md:px-4 py-1.5 md:py-2 bg-slate-200 dark:bg-white/5 rounded-lg md:rounded-xl">
-                <span class="w-2 h-2 rounded-full animate-pulse" :class="loading ? 'bg-yellow-400' : 'bg-green-400'"></span>
-                <span class="text-slate-600 dark:text-white/60 text-xs md:text-sm hidden sm:inline">{{ loading ? t('common.syncing') : t('common.connected') }}</span>
-              </div>
-              <!-- 语言切换按钮 -->
-              <button 
-                @click="toggleLocale"
-                class="w-9 h-9 md:w-10 md:h-10 rounded-lg md:rounded-xl bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 transition-colors flex items-center justify-center"
-                :title="locale === 'zh-CN' ? 'Switch to English' : '切换到中文'"
-              >
-                <font-awesome-icon icon="globe" class="text-blue-500 dark:text-blue-400 text-sm md:text-base" />
-              </button>
-              <!-- 主题切换按钮 -->
-              <button 
-                @click="toggleTheme"
-                class="w-9 h-9 md:w-10 md:h-10 rounded-lg md:rounded-xl bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 transition-colors flex items-center justify-center"
-                :title="isDark ? t('settings.lightMode') : t('settings.darkMode')"
-              >
-                <font-awesome-icon :icon="isDark ? 'sun' : 'moon'" class="text-amber-500 dark:text-amber-400 text-sm md:text-base" />
-              </button>
-              <!-- 刷新按钮 -->
-              <button 
-                @click="fetchSystemInfo"
-                :disabled="loading"
-                class="w-9 h-9 md:w-10 md:h-10 rounded-lg md:rounded-xl bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 transition-colors flex items-center justify-center"
-              >
-                <font-awesome-icon icon="sync-alt" class="text-slate-600 dark:text-white/60 text-sm md:text-base" :class="{ 'animate-spin': loading }" />
-              </button>
-              <!-- 时间显示 (仅桌面端) -->
-              <div class="text-right hidden md:block">
-                <div class="text-slate-500 dark:text-white/40 text-xs">{{ t('common.lastUpdate') }}</div>
-                <div class="text-slate-700 dark:text-white/80 text-sm font-medium">{{ lastUpdate || '--:--:--' }}</div>
-              </div>
-            </div>
+    <main class="ui-main" :class="{ 'is-collapsed': sidebarCollapsed && !isMobile }">
+      <header class="ui-topbar">
+        <div class="ui-topbar-leading">
+          <button v-if="isMobile" class="ui-icon-btn" aria-label="打开菜单" @click="toggleSidebar">
+            <font-awesome-icon icon="bars" />
+          </button>
+          <div class="ui-page-title">
+            <h2>{{ t(menuMap[activeMenu].labelKey) }}</h2>
+            <p>{{ t('header.realtimeMonitor') }}</p>
+          </div>
+        </div>
+        <div class="ui-topbar-actions">
+          <span class="ui-status-chip" :class="{ 'is-syncing': loading }">
+            <i class="ui-status-dot" />
+            {{ loading ? t('common.syncing') : t('common.connected') }}
+          </span>
+          <button
+            class="ui-icon-btn"
+            :title="isDark ? t('settings.lightMode') : t('settings.darkMode')"
+            @click="toggleTheme"
+          >
+            <font-awesome-icon :icon="isDark ? 'sun' : 'moon'" />
+          </button>
+          <button class="ui-icon-btn" title="刷新" :disabled="loading" @click="fetchSystemInfo">
+            <font-awesome-icon icon="sync-alt" :spin="loading" />
+          </button>
+          <div class="ui-update-time">
+            <span>{{ t('common.lastUpdate') }}</span>
+            <strong>{{ lastUpdate || '--:--:--' }}</strong>
           </div>
         </div>
       </header>
 
-      <!-- 内容区域 -->
-      <div class="p-3 md:p-6">
-        <!-- 密保设置优先显示 -->
-        <SecuritySetup 
+      <div class="ui-content">
+        <SecuritySetup
           v-if="!securitySet && !securityChecking"
           @setup-complete="handleSecuritySetup"
         />
-        <!-- 正常内容区 -->
         <Transition v-else name="fade" mode="out-in">
           <component
             v-if="currentPageComponent"
@@ -683,6 +557,19 @@ onUnmounted(() => {
         </Transition>
       </div>
     </main>
+
+    <nav v-if="isMobile" class="ui-bottom-nav">
+      <button
+        v-for="item in bottomMenus"
+        :key="item.id"
+        class="ui-bottom-item"
+        :class="{ 'is-active': activeMenu === item.id }"
+        @click="handleMenuClick(item.id)"
+      >
+        <font-awesome-icon :icon="Array.isArray(item.icon) ? item.icon : item.icon.replace('fa-', '')" />
+        <span>{{ t(item.labelKey) }}</span>
+      </button>
+    </nav>
     <GlobalToast />
     <GlobalConfirm />
     <!-- 更新通知弹窗 -->

@@ -20,12 +20,6 @@ export default defineConfig({
         }),
     ],
     base: './',
-    resolve: {
-        alias: {
-            // 插件模板依赖运行时编译器
-            vue: 'vue/dist/vue.esm-bundler.js',
-        },
-    },
     build: {
         outDir: 'dist',
         assetsDir: 'assets',
@@ -35,7 +29,7 @@ export default defineConfig({
     server: {
         proxy: {
             '/api': {
-                target: 'http://192.168.0.1:80',
+                target: 'http://192.168.88.1:6677',
                 changeOrigin: true,
             },
         },
