@@ -1,6 +1,4 @@
 <script setup>
-import { inject, computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { clearCache, getCurrentBand } from '../composables/useApi'
 import { useToast } from '../composables/useToast'
 import { useConfirm } from '../composables/useConfirm'

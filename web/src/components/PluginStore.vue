@@ -1,6 +1,4 @@
 <script setup>
-import { ref, computed, onMounted, inject, nextTick, createApp, h } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { PluginCard, PluginStatus, PluginBtn } from './plugin'
 import { useToast } from '../composables/useToast'
 import { useConfirm } from '../composables/useConfirm'

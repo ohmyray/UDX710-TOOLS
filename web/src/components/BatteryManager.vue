@@ -1,6 +1,4 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { getChargeConfig, setChargeConfig, chargeOn, chargeOff } from '../composables/useApi'
 import { useToast } from '../composables/useToast'
 

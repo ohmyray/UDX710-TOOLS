@@ -1,27 +1,4 @@
 <script setup>
-import { ref, provide, onMounted, onUnmounted, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-import SystemMonitor from './components/SystemMonitor.vue'
-import NetworkManager from './components/NetworkManager.vue'
-import AdvancedNetwork from './components/AdvancedNetwork.vue'
-import SmsManager from './components/SmsManager.vue'
-import TrafficStats from './components/TrafficStats.vue'
-import BatteryManager from './components/BatteryManager.vue'
-import SystemSettings from './components/SystemSettings.vue'
-import SystemUpdate from './components/SystemUpdate.vue'
-import ATDebug from './components/ATDebug.vue'
-import WebTerminal from './components/WebTerminal.vue'
-import UsbMode from './components/UsbMode.vue'
-import ApnConfig from './components/ApnConfig.vue'
-import PluginStore from './components/PluginStore.vue'
-import NetworkInterface from './components/NetworkInterface.vue'
-import RatholeManager from './components/RatholeManager.vue'
-import IPv6Proxy from './components/IPv6Proxy.vue'
-import GlobalToast from './components/GlobalToast.vue'
-import GlobalConfirm from './components/GlobalConfirm.vue'
-import UpdateNotification from './components/UpdateNotification.vue'
-import SecuritySetup from './components/SecuritySetup.vue'
-import ForgotPasswordModal from './components/ForgotPasswordModal.vue'
 import { isLoggedIn, authGetStatus, clearAuthToken, authLogin, getSecurityStatus } from './composables/useApi'
 import { useToast } from './composables/useToast'
 
@@ -197,6 +174,25 @@ function toggleLocale() {
 
 // 当前激活的菜单
 const activeMenu = ref('monitor')
+const pageComponents = {
+  monitor: defineAsyncComponent(() => import('./components/SystemMonitor.vue')),
+  network: defineAsyncComponent(() => import('./components/NetworkManager.vue')),
+  netif: defineAsyncComponent(() => import('./components/NetworkInterface.vue')),
+  apn: defineAsyncComponent(() => import('./components/ApnConfig.vue')),
+  advanced: defineAsyncComponent(() => import('./components/AdvancedNetwork.vue')),
+  sms: defineAsyncComponent(() => import('./components/SmsManager.vue')),
+  traffic: defineAsyncComponent(() => import('./components/TrafficStats.vue')),
+  battery: defineAsyncComponent(() => import('./components/BatteryManager.vue')),
+  rathole: defineAsyncComponent(() => import('./components/RatholeManager.vue')),
+  ipv6proxy: defineAsyncComponent(() => import('./components/IPv6Proxy.vue')),
+  update: defineAsyncComponent(() => import('./components/SystemUpdate.vue')),
+  at: defineAsyncComponent(() => import('./components/ATDebug.vue')),
+  terminal: defineAsyncComponent(() => import('./components/WebTerminal.vue')),
+  usb: defineAsyncComponent(() => import('./components/UsbMode.vue')),
+  plugins: defineAsyncComponent(() => import('./components/PluginStore.vue')),
+  settings: defineAsyncComponent(() => import('./components/SystemSettings.vue'))
+}
+const currentPageComponent = computed(() => pageComponents[activeMenu.value])
 const sidebarCollapsed = ref(false)
 
 // 移动端适配
@@ -679,22 +675,11 @@ onUnmounted(() => {
         />
         <!-- 正常内容区 -->
         <Transition v-else name="fade" mode="out-in">
-          <SystemMonitor v-if="activeMenu === 'monitor'" key="monitor" />
-          <NetworkManager v-else-if="activeMenu === 'network'" key="network" />
-          <AdvancedNetwork v-else-if="activeMenu === 'advanced'" key="advanced" />
-          <SmsManager v-else-if="activeMenu === 'sms'" key="sms" />
-          <TrafficStats v-else-if="activeMenu === 'traffic'" key="traffic" />
-          <BatteryManager v-else-if="activeMenu === 'battery'" key="battery" />
-          <RatholeManager v-else-if="activeMenu === 'rathole'" key="rathole" />
-          <IPv6Proxy v-else-if="activeMenu === 'ipv6proxy'" key="ipv6proxy" />
-          <SystemUpdate v-else-if="activeMenu === 'update'" key="update" />
-          <ATDebug v-else-if="activeMenu === 'at'" key="at" />
-          <WebTerminal v-else-if="activeMenu === 'terminal'" key="terminal" />
-          <UsbMode v-else-if="activeMenu === 'usb'" key="usb" />
-          <ApnConfig v-else-if="activeMenu === 'apn'" key="apn" />
-          <NetworkInterface v-else-if="activeMenu === 'netif'" key="netif" />
-          <PluginStore v-else-if="activeMenu === 'plugins'" key="plugins" />
-          <SystemSettings v-else-if="activeMenu === 'settings'" key="settings" />
+          <component
+            v-if="currentPageComponent"
+            :is="currentPageComponent"
+            :key="activeMenu"
+          />
         </Transition>
       </div>
     </main>

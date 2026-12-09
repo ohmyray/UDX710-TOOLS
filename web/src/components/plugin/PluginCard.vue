@@ -34,8 +34,6 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-
 defineProps({
   title: { type: String, default: '' },
   icon: { type: String, default: '' },

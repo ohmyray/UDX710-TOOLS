@@ -1,6 +1,4 @@
 <script setup>
-import { inject, ref, watch, onMounted } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { toggleAirplaneMode, setNetworkMode, switchSlot, getDataStatus, setDataStatus, getRoamingStatus, setRoamingAllowed } from '../composables/useApi'
 import { useToast } from '../composables/useToast'
 

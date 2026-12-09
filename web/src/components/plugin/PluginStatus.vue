@@ -16,8 +16,6 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
-
 const props = defineProps({
   label: { type: String, required: true },
   value: { type: [String, Number], required: true },

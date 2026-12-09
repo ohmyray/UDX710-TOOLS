@@ -1,7 +1,4 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 const { t } = useI18n()
 const iframeRef = ref(null)
 const isFullscreen = ref(false)

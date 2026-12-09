@@ -1,6 +1,4 @@
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { getCells, lockCell as apiLockCell, unlockCell as apiUnlockCell } from '../composables/useApi'
 import { useToast } from '../composables/useToast'
 import { useConfirm } from '../composables/useConfirm'

@@ -1,6 +1,4 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { getSecurityQuestions, securityResetPassword } from '../composables/useApi'
 import { useToast } from '../composables/useToast'
 
