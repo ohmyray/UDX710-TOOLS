@@ -17,6 +17,7 @@
 #include "phone_case.h"
 #include "database.h"
 #include "exec_utils.h"
+#include "sysinfo.h"
 
 #define PHONE_CASE_KEY "phone_case_enabled"
 #define CARRIER_PATH_PREFIX "/sys/class/net/"
@@ -67,11 +68,18 @@ static void execute_network_recovery(void) {
     char output[256];
     
     printf("[PhoneCase] 执行网络恢复操作...\n");
-    
+
+    /* 用当前数据卡路径，切卡后恢复的应是当前在用的 modem */
+    char slot[16] = {0}, modem_path[32] = {0};
+    if (get_current_slot(slot, modem_path) != 0 ||
+        strcmp(modem_path, "unknown") == 0) {
+        strncpy(modem_path, "/ril_0", sizeof(modem_path) - 1);
+    }
+
     /* 启用数据漫游 */
-    run_command(output, sizeof(output), "dbus-send", 
+    run_command(output, sizeof(output), "dbus-send",
         "--system", "--print-reply", "--dest=org.ofono",
-        "/ril_0", "org.ofono.ConnectionManager.SetProperty",
+        modem_path, "org.ofono.ConnectionManager.SetProperty",
         "string:RoamingAllowed", "variant:boolean:true", NULL);
     
     /* 设置自动连接 */

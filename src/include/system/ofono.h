@@ -96,6 +96,31 @@ int ofono_set_datacard(const char* modem_path);
 int ofono_sim_present(const char* modem_path, int timeout_ms);
 
 /**
+ * SIM 卡槽信息
+ */
+#define SIM_SLOT_ID_SIZE 16
+#define SIM_SLOT_PATH_SIZE 32
+#define SIM_SLOT_ICCID_SIZE 32
+#define SIM_SLOT_IMSI_SIZE 32
+
+typedef struct {
+    char id[SIM_SLOT_ID_SIZE];          /* slot1 / slot2 */
+    char path[SIM_SLOT_PATH_SIZE];      /* /ril_0 */
+    int present;                        /* 1 有卡, 0 无卡 */
+    char iccid[SIM_SLOT_ICCID_SIZE];    /* CardIdentifier */
+    char imsi[SIM_SLOT_IMSI_SIZE];      /* SubscriberIdentity */
+    int pin_required;                   /* PINRequired 状态 */
+} SimSlotInfo;
+
+/**
+ * 枚举所有 modem 的 SIM 卡槽真实状态
+ * @param slots 输出数组
+ * @param max_slots 数组容量
+ * @return 有效卡槽数量, -1 查询失败
+ */
+int ofono_get_sim_slots(SimSlotInfo *slots, int max_slots);
+
+/**
  * 获取信号强度
  * @param modem_path modem 路径
  * @param strength 输出信号强度百分比 (0-100)

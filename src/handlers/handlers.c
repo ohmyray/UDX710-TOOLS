@@ -117,6 +117,116 @@ void handle_execute_at(struct mg_connection *c, struct mg_http_message *hm) {
   HTTP_OK_FREE(c, json_finish(j));
 }
 
+/* GET /api/device/capabilities - 设备能力探测（ATI / SPLBAND / CPIN），带缓存 */
+#define CAPS_CACHE_TTL_SEC 3600
+static char g_caps_model[128] = {0};
+static char g_caps_band[256] = {0};
+static char g_cpin_status[64] = {0};
+static time_t g_caps_updated = 0;
+
+static int parse_at_model(const char *raw, char *model, size_t size) {
+  /* ATI 响应通常是多行：厂商 / 型号 / 修订号，取一行看起来像型号的文本 */
+  const char *line = raw;
+  while (line && *line) {
+    const char *end = strchr(line, '\n');
+    size_t len = end ? (size_t)(end - line) : strlen(line);
+    char buf[128] = {0};
+    if (len >= sizeof(buf)) len = sizeof(buf) - 1;
+    memcpy(buf, line, len);
+    buf[len] = '\0';
+    if (buf[0] && strncasecmp(buf, "OK", 2) != 0 &&
+        strncasecmp(buf, "Revision", 8) != 0 &&
+        strncasecmp(buf, "MEIG", 4) != 0) {
+      strncpy(model, buf, size - 1);
+      model[size - 1] = '\0';
+      return 1;
+    }
+    line = end ? end + 1 : NULL;
+  }
+  return 0;
+}
+
+static void refresh_device_capabilities(void) {
+  char *result = NULL;
+
+  if (execute_at("ATI", &result) == 0 && result) {
+    parse_at_model(result, g_caps_model, sizeof(g_caps_model));
+    g_free(result);
+    result = NULL;
+  }
+  if (execute_at("AT+SPLBAND?", &result) == 0 && result) {
+    strncpy(g_caps_band, result, sizeof(g_caps_band) - 1);
+    g_caps_band[sizeof(g_caps_band) - 1] = '\0';
+    g_free(result);
+    result = NULL;
+  }
+  if (execute_at("AT+CPIN?", &result) == 0 && result) {
+    strncpy(g_cpin_status, result, sizeof(g_cpin_status) - 1);
+    g_cpin_status[sizeof(g_cpin_status) - 1] = '\0';
+    g_free(result);
+    result = NULL;
+  }
+  g_caps_updated = time(NULL);
+}
+
+void handle_device_capabilities(struct mg_connection *c,
+                                struct mg_http_message *hm) {
+  HTTP_CHECK_GET(c, hm);
+
+  char refresh[8] = {0};
+  mg_http_get_var(&hm->query, "refresh", refresh, sizeof(refresh));
+  if (g_caps_updated == 0 || strcmp(refresh, "1") == 0 ||
+      time(NULL) - g_caps_updated > CAPS_CACHE_TTL_SEC) {
+    refresh_device_capabilities();
+  }
+
+  JsonBuilder *j = json_new();
+  json_obj_open(j);
+  json_add_int(j, "Code", 0);
+  json_add_str(j, "Error", "");
+  json_key_obj_open(j, "Data");
+  json_add_str(j, "model", g_caps_model);
+  json_add_str(j, "splband", g_caps_band);
+  json_add_str(j, "cpin", g_cpin_status);
+  json_add_long(j, "updated_at", (long long)g_caps_updated);
+  json_obj_close(j);
+  json_obj_close(j);
+  HTTP_OK_FREE(c, json_finish(j));
+}
+
+/* GET /api/sim/slots - 枚举真实卡槽（基于 oFono SimManager，非前端 shell 探测） */
+void handle_sim_slots(struct mg_connection *c, struct mg_http_message *hm) {
+  HTTP_CHECK_GET(c, hm);
+
+  SimSlotInfo slots[4];
+  int count = ofono_get_sim_slots(slots, 4);
+
+  JsonBuilder *j = json_new();
+  json_obj_open(j);
+  json_add_int(j, "Code", count < 0 ? 1 : 0);
+  json_add_str(j, "Error", count < 0 ? dbus_get_last_error() : "");
+  json_key_obj_open(j, "Data");
+  json_add_int(j, "slot_count", count < 0 ? 0 : count);
+  json_add_bool(j, "single_sim", count == 1);
+  json_arr_open(j, "slots");
+  if (count > 0) {
+    for (int i = 0; i < count; i++) {
+      json_arr_obj_open(j);
+      json_add_str(j, "id", slots[i].id);
+      json_add_str(j, "ril", slots[i].path);
+      json_add_bool(j, "present", slots[i].present);
+      json_add_str(j, "iccid", slots[i].iccid);
+      json_add_str(j, "imsi", slots[i].imsi);
+      json_add_bool(j, "pin_required", slots[i].pin_required);
+      json_obj_close(j);
+    }
+  }
+  json_arr_close(j);
+  json_obj_close(j);
+  json_obj_close(j);
+  HTTP_OK_FREE(c, json_finish(j));
+}
+
 /* POST /api/set_network - 设置网络模式 */
 void handle_set_network(struct mg_connection *c, struct mg_http_message *hm) {
   HTTP_CHECK_POST(c, hm);

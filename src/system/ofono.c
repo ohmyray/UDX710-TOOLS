@@ -556,6 +556,128 @@ int ofono_sim_present(const char *modem_path, int timeout_ms) {
   return ret;
 }
 
+/* 读取单个 modem 的 SIM 属性，写入槽位；返回 1 有卡, 0 无卡, -1 失败 */
+static int read_sim_slot(const char *path, SimSlotInfo *slot) {
+  GError *error = NULL;
+  GVariant *result = NULL;
+  GVariant *props = NULL;
+  GDBusProxy *proxy = NULL;
+  GVariant *var = NULL;
+  int ret = -1;
+
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+                                OFONO_SERVICE, path,
+                                "org.ofono.SimManager", NULL, &error);
+  if (!proxy) {
+    if (error) g_error_free(error);
+    return -1;
+  }
+
+  result = g_dbus_proxy_call_sync(proxy, "GetProperties", NULL,
+                                  G_DBUS_CALL_FLAGS_NONE, OFONO_TIMEOUT_MS,
+                                  NULL, &error);
+  if (!result) {
+    if (error) g_error_free(error);
+    g_object_unref(proxy);
+    return -1;
+  }
+
+  g_variant_get(result, "(@a{sv})", &props);
+
+  var = g_variant_lookup_value(props, "Present", G_VARIANT_TYPE_BOOLEAN);
+  slot->present = var ? (g_variant_get_boolean(var) ? 1 : 0) : 0;
+  if (var) g_variant_unref(var);
+
+  var = g_variant_lookup_value(props, "CardIdentifier", G_VARIANT_TYPE_STRING);
+  if (var) {
+    const gchar *s = g_variant_get_string(var, NULL);
+    if (s) strncpy(slot->iccid, s, sizeof(slot->iccid) - 1);
+    g_variant_unref(var);
+  }
+
+  var = g_variant_lookup_value(props, "SubscriberIdentity", G_VARIANT_TYPE_STRING);
+  if (var) {
+    const gchar *s = g_variant_get_string(var, NULL);
+    if (s) strncpy(slot->imsi, s, sizeof(slot->imsi) - 1);
+    g_variant_unref(var);
+  }
+
+  /* PINRequired 是枚举字符串（none/pin/puk...），非空即视为需要 PIN */
+  var = g_variant_lookup_value(props, "PINRequired", G_VARIANT_TYPE_STRING);
+  if (var) {
+    const gchar *s = g_variant_get_string(var, NULL);
+    slot->pin_required = (s && s[0] != '\0') ? 1 : 0;
+    g_variant_unref(var);
+  }
+
+  ret = (slot->present || slot->iccid[0] != '\0') ? 1 : 0;
+
+  g_variant_unref(props);
+  g_variant_unref(result);
+  g_object_unref(proxy);
+  return ret;
+}
+
+int ofono_get_sim_slots(SimSlotInfo *slots, int max_slots) {
+  GError *error = NULL;
+  GVariant *result = NULL;
+  GDBusProxy *proxy = NULL;
+  int count = 0;
+
+  if (!slots || max_slots <= 0 || !ensure_connection()) {
+    return -1;
+  }
+
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+                                OFONO_SERVICE, "/", "org.ofono.Manager",
+                                NULL, &error);
+  if (!proxy) {
+    if (error) g_error_free(error);
+    return -1;
+  }
+
+  result = g_dbus_proxy_call_sync(proxy, "GetModems", NULL,
+                                  G_DBUS_CALL_FLAGS_NONE, OFONO_TIMEOUT_MS,
+                                  NULL, &error);
+  if (!result) {
+    if (error) g_error_free(error);
+    g_object_unref(proxy);
+    return -1;
+  }
+
+  /* GetModems 返回 a(oa{sv})：外层 tuple 的第一个 child 是数组 */
+  GVariant *array = g_variant_get_child_value(result, 0);
+  GVariantIter iter;
+  GVariant *child;
+  g_variant_iter_init(&iter, array);
+
+  while ((child = g_variant_iter_next_value(&iter)) != NULL && count < max_slots) {
+    const gchar *path = NULL;
+    GVariant *props = NULL;
+    g_variant_get(child, "(&o@a{sv})", &path, &props);
+
+    if (path && props) {
+      SimSlotInfo *slot = &slots[count];
+      memset(slot, 0, sizeof(*slot));
+      strncpy(slot->path, path, sizeof(slot->path) - 1);
+      const char *digit = strrchr(path, '_');
+      snprintf(slot->id, sizeof(slot->id), "slot%d",
+               digit ? atoi(digit + 1) + 1 : 1);
+
+      if (read_sim_slot(path, slot) == 1) {
+        count++;
+      }
+      g_variant_unref(props);
+    }
+    g_variant_unref(child);
+  }
+
+  g_variant_unref(array);
+  g_variant_unref(result);
+  g_object_unref(proxy);
+  return count;
+}
+
 int ofono_network_get_signal_strength(const char *modem_path, int *strength,
                                       int *dbm, int timeout_ms) {
   GError *error = NULL;
@@ -625,8 +747,11 @@ int ofono_network_get_signal_strength(const char *modem_path, int *strength,
 #define OFONO_CONNECTION_CONTEXT "org.ofono.ConnectionContext"
 #define OFONO_CONNECTION_MANAGER "org.ofono.ConnectionManager"
 #define OFONO_NETWORK_REGISTRATION "org.ofono.NetworkRegistration"
-#define DEFAULT_CONTEXT_PATH "/ril_0/context2"
-#define DEFAULT_MODEM_PATH "/ril_0"
+
+/* 基于当前数据卡 modem 拼出 context2 回退路径，避免写死 /ril_0 */
+static void get_default_context_path(char *buf, size_t size) {
+  snprintf(buf, size, "%s/context2", get_current_modem_path());
+}
 
 /**
  * 动态查找第一个有效的 internet 类型 context 路径
@@ -656,7 +781,7 @@ static int find_internet_context_path(char *path_buf, size_t buf_size) {
     if (error)
       g_error_free(error);
     /* 回退到默认路径 */
-    strncpy(path_buf, DEFAULT_CONTEXT_PATH, buf_size - 1);
+    get_default_context_path(path_buf, buf_size);
     return 0;
   }
 
@@ -669,7 +794,7 @@ static int find_internet_context_path(char *path_buf, size_t buf_size) {
     if (error)
       g_error_free(error);
     g_object_unref(proxy);
-    strncpy(path_buf, DEFAULT_CONTEXT_PATH, buf_size - 1);
+    get_default_context_path(path_buf, buf_size);
     return 0;
   }
 
@@ -736,7 +861,7 @@ static int find_internet_context_path(char *path_buf, size_t buf_size) {
     if (first_internet_path[0] != '\0') {
       strncpy(path_buf, first_internet_path, buf_size - 1);
     } else {
-      strncpy(path_buf, DEFAULT_CONTEXT_PATH, buf_size - 1);
+      get_default_context_path(path_buf, buf_size);
     }
   }
 

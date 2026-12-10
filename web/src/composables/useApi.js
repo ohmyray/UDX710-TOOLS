@@ -89,6 +89,16 @@ export async function fetchSystemInfo() {
   return request('/api/info')
 }
 
+// 设备能力探测（ATI / SPLBAND / CPIN），后端带 1 小时缓存
+export async function getDeviceCapabilities(refresh = false) {
+  return request(`/api/device/capabilities${refresh ? '?refresh=1' : ''}`)
+}
+
+// 真实 SIM 卡槽枚举（基于 oFono SimManager）
+export async function getSimSlots() {
+  return request('/api/sim/slots')
+}
+
 // 清除系统缓存
 export async function clearCache() {
   return request('/api/clear_cache', { method: 'POST' })

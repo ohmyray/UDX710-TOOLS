@@ -1,6 +1,7 @@
 <script setup>
 import {
   getCurrentBand,
+  getDeviceCapabilities,
   getBands,
   lockBands as apiLockBands,
   unlockBands as apiUnlockBands,
@@ -23,6 +24,16 @@ const lockingBands = ref(false)
 const lockingCell = ref(false)
 const refreshing = ref(false)
 const showBandHelp = ref(false)
+const deviceModel = ref('')
+
+async function fetchDeviceCapabilities() {
+  try {
+    const res = await getDeviceCapabilities()
+    if (res.Code === 0 && res.Data && res.Data.model) {
+      deviceModel.value = res.Data.model
+    }
+  } catch (err) { /* 能力探测失败时保留空值，文案回退到固定说明 */ }
+}
 
 // 自定义锁定相关状态
 const showCustomLock = ref(false)
@@ -171,7 +182,7 @@ function getSignalColor(rsrp) {
   return 'text-red-500'
 }
 
-onMounted(() => { fetchBands(); fetchCells(); fetchCurrentBand() })
+onMounted(() => { fetchBands(); fetchCells(); fetchCurrentBand(); fetchDeviceCapabilities() })
 </script>
 
 <template>
@@ -219,7 +230,9 @@ onMounted(() => { fetchBands(); fetchCells(); fetchCurrentBand() })
 
       <div v-if="showBandHelp"
         class="mb-4 p-3 rounded-xl bg-cyan-50/70 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/30 text-xs text-slate-600 dark:text-white/70 space-y-1.5">
-        <p class="font-semibold text-slate-700 dark:text-white/80">设备模组：MEIG SRB876CB-LED（美格智能 5G Mi-Fi 方案）</p>
+        <p class="font-semibold text-slate-700 dark:text-white/80">
+          设备模组：{{ deviceModel || 'MEIG SRB876CB-LED（美格智能 5G Mi-Fi 方案）' }}
+        </p>
         <p>1. 当前驻留频段：首页「当前连接频段」或 AT 调试页 <code class="px-1 rounded bg-white/70 dark:bg-white/10">AT+SPLBAND</code>；实测为 5G NR N78。</p>
         <p>2. 模组型号：AT 调试页 <code class="px-1 rounded bg-white/70 dark:bg-white/10">ATI</code> 可查看，本机为 MEIG SRB876CB-LED。</p>
         <p>3. 频段锁定位掩码：<code class="px-1 rounded bg-white/70 dark:bg-white/10">AT+SPLBAND=0</code>（4G）、<code class="px-1 rounded bg-white/70 dark:bg-white/10">=3</code>（5G）。</p>

@@ -160,7 +160,8 @@
     roamingOn: '漫游已开启',
     roamingOff: '漫游已关闭',
     currentlyRoaming: '当前处于漫游状态',
-    switchFailed: '切换失败'
+    switchFailed: '切换失败',
+    slotNoSim: '目标卡槽未检测到 SIM 卡，已保持当前卡槽'
   },
 
   // APN配置模块

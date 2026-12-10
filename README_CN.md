@@ -225,6 +225,8 @@ make
 | `/api/traffic/limit` | POST | 设置流量限制 |
 | `/api/modem/info` | GET | Modem信息 |
 | `/api/band/current` | GET | 当前频段信息 |
+| `/api/device/capabilities` | GET | 设备能力探测（ATI / SPLBAND / CPIN，带缓存；`?refresh=1` 强制刷新） |
+| `/api/sim/slots` | GET | 真实 SIM 卡槽枚举（基于 oFono，返回插卡/ICCID/IMSI/PIN 状态） |
 | `/api/led/status` | GET/POST | LED控制 |
 | `/api/airplane` | GET/POST | 飞行模式 |
 | `/api/usb/mode` | GET/POST | USB模式切换 (CDC-ECM/CDC-NCM/RNDIS) |

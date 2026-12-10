@@ -11,6 +11,7 @@
 #include "sms.h"
 #include "database.h"
 #include "exec_utils.h"
+#include "sysinfo.h"
 
 /* 短信模块专用互斥锁 */
 static pthread_mutex_t g_sms_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -485,12 +486,19 @@ int sms_send(const char *recipient, const char *content, char *result_path, size
     }
     
     printf("[SMS] 发送短信到 %s: %s\n", recipient, content);
-    
+
+    /* 用当前数据卡路径，避免切卡后仍发到 /ril_0 */
+    char slot[16] = {0}, modem_path[32] = {0};
+    if (get_current_slot(slot, modem_path) != 0 ||
+        strcmp(modem_path, "unknown") == 0) {
+        strncpy(modem_path, "/ril_0", sizeof(modem_path) - 1);
+    }
+
     /* 调用 org.ofono.MessageManager.SendMessage */
     result = g_dbus_connection_call_sync(
         g_sms_dbus_conn,
         "org.ofono",
-        "/ril_0",
+        modem_path,
         "org.ofono.MessageManager",
         "SendMessage",
         g_variant_new("(ss)", recipient, content),

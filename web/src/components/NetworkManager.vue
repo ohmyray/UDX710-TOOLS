@@ -1,6 +1,6 @@
 <script setup>
 import {
-  executeShell,
+  getSimSlots,
   toggleAirplaneMode,
   setNetworkMode,
   switchSlot,
@@ -23,31 +23,15 @@ const simSlots = ref([])
 const slotsLoading = ref(true)
 const saving = ref(false)
 
-function parseProp(text, key, type = 'string') {
-  const pattern = new RegExp(`"${key}"\\s*\\n\\s*variant\\s+${type}\\s+(${type === 'boolean' ? 'true|false' : '"[^"]+"'})`)
-  const match = String(text || '').match(pattern)
-  if (!match) return type === 'boolean' ? false : ''
-  return type === 'boolean' ? match[1] === 'true' : match[1].slice(1, -1)
-}
-
 async function detectSimSlots() {
   slotsLoading.value = true
   try {
-    const listRes = await executeShell('dbus-send --system --dest=org.ofono --print-reply / org.ofono.Manager.GetModems')
-    if (listRes.Code !== 0) throw new Error(listRes.Error || '读取调制解调器失败')
-    const paths = [...String(listRes.Data || '').matchAll(/"\/ril_(\d+)"/g)].map((match) => `/ril_${match[1]}`)
-    const details = await Promise.all(paths.map(async (ril) => {
-      const res = await executeShell(`dbus-send --system --dest=org.ofono --print-reply ${ril} org.ofono.SimManager.GetProperties`)
-      const data = res.Code === 0 ? res.Data : ''
-      return {
-        id: `slot${Number(ril.match(/\d+/)[0]) + 1}`,
-        ril,
-        present: parseProp(data, 'Present', 'boolean'),
-        iccid: parseProp(data, 'CardIdentifier')
-      }
-    }))
-    const active = details.filter((slot) => slot.present || slot.iccid)
-    simSlots.value = active.length ? active : [{ id: currentSlot.value || 'slot1', ril: '', present: false, iccid: '' }]
+    const res = await getSimSlots()
+    if (res.Code !== 0) throw new Error(res.Error || '读取 SIM 卡槽失败')
+    const slots = (res.Data && res.Data.slots) || []
+    simSlots.value = slots.length
+      ? slots
+      : [{ id: currentSlot.value || 'slot1', ril: '', present: false, iccid: '' }]
   } catch (err) {
     simSlots.value = [{ id: currentSlot.value || 'slot1', ril: '', present: false, iccid: '' }]
   } finally {
@@ -107,11 +91,16 @@ async function handleSlotSwitch(slot) {
   if (currentSlot.value === slot || saving.value) return
   saving.value = true
   try {
-    await switchSlot(slot)
+    const res = await switchSlot(slot)
+    // 后端拒绝切换时仍是 HTTP 200，必须看 body
+    if (res.status !== 'success') {
+      throw new Error(res.message || 'switch failed')
+    }
     currentSlot.value = slot
     success(t('network.slotSwitched'))
   } catch (err) {
-    error(t('network.switchFailed'))
+    const msg = String(err.message || '')
+    error(msg.includes('No SIM') ? t('network.slotNoSim') : t('network.switchFailed'))
   } finally {
     saving.value = false
   }
