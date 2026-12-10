@@ -13,6 +13,7 @@
 #include "sysinfo.h"
 #include <pthread.h>
 #include <stdarg.h>
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -356,10 +357,27 @@ int ofono_network_get_mode_sync(const char *modem_path, char *buffer, int size,
   return ret;
 }
 
+/* 数据卡路径缓存：get_current_slot 调用链很热，每次都同步查 D-Bus
+ * （5 秒超时）开销大。切卡时由 set_datacard / DataCard 信号主动失效。 */
+#define DATACARD_CACHE_TTL_SEC 2
+static char g_datacard_cache[64] = {0};
+static time_t g_datacard_cache_at = 0;
+
+static void invalidate_datacard_cache(void) {
+  g_datacard_cache[0] = '\0';
+  g_datacard_cache_at = 0;
+}
+
 char *ofono_get_datacard(void) {
   GError *error = NULL;
   GVariant *result = NULL;
   char *datacard_path = NULL;
+  time_t now = time(NULL);
+
+  if (g_datacard_cache[0] != '\0' &&
+      now - g_datacard_cache_at < DATACARD_CACHE_TTL_SEC) {
+    return g_strdup(g_datacard_cache);
+  }
 
   if (!g_dbus_conn) {
     return NULL;
@@ -379,6 +397,9 @@ char *ofono_get_datacard(void) {
   g_variant_get(result, "(&o)", &path);
   if (path && strlen(path) > 0) {
     datacard_path = g_strdup(path);
+    strncpy(g_datacard_cache, path, sizeof(g_datacard_cache) - 1);
+    g_datacard_cache[sizeof(g_datacard_cache) - 1] = '\0';
+    g_datacard_cache_at = now;
   }
 
   g_variant_unref(result);
@@ -489,6 +510,49 @@ int ofono_modem_set_online(const char *modem_path, int online, int timeout_ms) {
   return 0;
 }
 
+int ofono_modem_get_online(const char *modem_path, int *online, int timeout_ms) {
+  GError *error = NULL;
+  GVariant *result = NULL;
+  GVariant *props = NULL;
+  GVariant *var = NULL;
+  GDBusProxy *proxy = NULL;
+  int ret = -1;
+
+  if (!modem_path || !online || !ensure_connection()) {
+    return -1;
+  }
+  *online = 0;
+
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+                                OFONO_SERVICE, modem_path, "org.ofono.Modem",
+                                NULL, &error);
+  if (!proxy) {
+    if (error) g_error_free(error);
+    return -2;
+  }
+
+  result = g_dbus_proxy_call_sync(proxy, "GetProperties", NULL,
+                                  G_DBUS_CALL_FLAGS_NONE, timeout_ms, NULL,
+                                  &error);
+  if (!result) {
+    if (error) g_error_free(error);
+    g_object_unref(proxy);
+    return -3;
+  }
+
+  g_variant_get(result, "(@a{sv})", &props);
+  var = g_variant_lookup_value(props, "Online", G_VARIANT_TYPE_BOOLEAN);
+  if (var) {
+    *online = g_variant_get_boolean(var) ? 1 : 0;
+    g_variant_unref(var);
+    ret = 0;
+  }
+  g_variant_unref(props);
+  g_variant_unref(result);
+  g_object_unref(proxy);
+  return ret;
+}
+
 int ofono_set_datacard(const char *modem_path) {
   GError *error = NULL;
   GVariant *result = NULL;
@@ -509,6 +573,7 @@ int ofono_set_datacard(const char *modem_path) {
   }
 
   g_variant_unref(result);
+  invalidate_datacard_cache();
   return 1;
 }
 
@@ -1971,6 +2036,9 @@ static void on_manager_property_changed(
     const gchar *new_datacard = g_variant_get_string(prop_value, NULL);
     printf("[DataMonitor] 检测到切卡: %s\n", new_datacard);
 
+    /* 外部切卡时同步失效缓存，避免 2 秒内读到旧卡槽 */
+    invalidate_datacard_cache();
+
     /* 动态检测方案：不再 close_dbus/init_dbus，所有函数已自动使用
      * get_current_modem_path() 获取正确路径，无需重建连接 */
     printf("[DataMonitor] modem 路径将在下次调用时自动切换到: %s\n",
@@ -2012,9 +2080,6 @@ static void on_manager_property_changed(
  * 订阅数据监听信号
  */
 static void subscribe_data_monitor_signals(void) {
-  GError *error = NULL;
-  GVariant *result = NULL;
-
   if (!g_monitor_dbus_conn) {
     printf("[DataMonitor] D-Bus 未连接，无法订阅信号\n");
     return;
@@ -2023,43 +2088,9 @@ static void subscribe_data_monitor_signals(void) {
   /* 先取消旧的订阅 */
   unsubscribe_data_monitor_signals();
 
-  /* 添加 D-Bus match 规则 - ConnectionContext PropertyChanged */
-  result = g_dbus_connection_call_sync(
-      g_monitor_dbus_conn, "org.freedesktop.DBus", "/org/freedesktop/DBus",
-      "org.freedesktop.DBus", "AddMatch",
-      g_variant_new("(s)", "type='signal',interface='org.ofono."
-                           "ConnectionContext',member='PropertyChanged'"),
-      NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, &error);
-
-  if (error) {
-    printf("[DataMonitor] 添加 ConnectionContext match 规则失败: %s\n",
-           error->message);
-    g_error_free(error);
-    error = NULL;
-  } else {
-    printf("[DataMonitor] ConnectionContext match 规则添加成功\n");
-    if (result)
-      g_variant_unref(result);
-  }
-
-  /* 添加 D-Bus match 规则 - NetworkRegistration PropertyChanged */
-  result = g_dbus_connection_call_sync(
-      g_monitor_dbus_conn, "org.freedesktop.DBus", "/org/freedesktop/DBus",
-      "org.freedesktop.DBus", "AddMatch",
-      g_variant_new("(s)", "type='signal',interface='org.ofono."
-                           "NetworkRegistration',member='PropertyChanged'"),
-      NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, &error);
-
-  if (error) {
-    printf("[DataMonitor] 添加 NetworkRegistration match 规则失败: %s\n",
-           error->message);
-    g_error_free(error);
-    error = NULL;
-  } else {
-    printf("[DataMonitor] NetworkRegistration match 规则添加成功\n");
-    if (result)
-      g_variant_unref(result);
-  }
+  /* 说明：GLib 的 g_dbus_connection_signal_subscribe 会自动维护 D-Bus match
+   * 规则，unsubscribe 时移除。此前手动 AddMatch 没有对应的 RemoveMatch，
+   * 每次切卡/重连都会累积规则，故移除冗余的手动 AddMatch。 */
 
   /* 订阅 ConnectionContext PropertyChanged 信号 (所有 context) */
   g_context_signal_id = g_dbus_connection_signal_subscribe(
@@ -2087,24 +2118,6 @@ static void subscribe_data_monitor_signals(void) {
       on_network_property_changed, NULL, NULL);
   printf("[DataMonitor] NetworkRegistration 信号订阅 ID: %u\n",
          g_network_signal_id);
-
-  /* 添加 D-Bus match 规则 - Manager PropertyChanged (监听切卡) */
-  result = g_dbus_connection_call_sync(
-      g_monitor_dbus_conn, "org.freedesktop.DBus", "/org/freedesktop/DBus",
-      "org.freedesktop.DBus", "AddMatch",
-      g_variant_new("(s)", "type='signal',interface='org.ofono.Manager',member="
-                           "'PropertyChanged'"),
-      NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, &error);
-
-  if (error) {
-    printf("[DataMonitor] 添加 Manager match 规则失败: %s\n", error->message);
-    g_error_free(error);
-    error = NULL;
-  } else {
-    printf("[DataMonitor] Manager match 规则添加成功\n");
-    if (result)
-      g_variant_unref(result);
-  }
 
   /* 订阅 Manager PropertyChanged 信号 (监听切卡) */
   g_manager_signal_id = g_dbus_connection_signal_subscribe(

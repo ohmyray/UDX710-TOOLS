@@ -81,6 +81,15 @@ int ofono_get_mode_count(void);
 int ofono_modem_set_online(const char* modem_path, int online, int timeout_ms);
 
 /**
+ * 获取 modem 在线状态
+ * @param modem_path modem 路径
+ * @param online 输出 1=在线, 0=离线
+ * @param timeout_ms 超时时间
+ * @return 成功返回0，失败返回错误码
+ */
+int ofono_modem_get_online(const char* modem_path, int *online, int timeout_ms);
+
+/**
  * 设置数据卡
  * @param modem_path modem 路径
  * @return 成功返回1，失败返回0

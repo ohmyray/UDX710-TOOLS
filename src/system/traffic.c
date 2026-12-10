@@ -151,6 +151,7 @@ static void check_and_apply_auto_reset(TrafficConfig *config) {
 /* 流量控制线程 */
 static void *flow_control_thread_func(void *arg) {
     (void)arg;
+    int last_applied = -1;  /* -1 表示未初始化，首次强制同步一次 */
     while (1) {
         TrafficConfig config = read_traffic_config();
 
@@ -158,7 +159,9 @@ static void *flow_control_thread_func(void *arg) {
 
         if (config.switch_on == 0) {
             /* 关闭流量控制时，关闭飞行模式恢复网络 */
-            set_airplane_mode(0);
+            if (last_applied != 0) {
+                set_airplane_mode(0);
+            }
             is_flow_control_running = 0;
             break;
         }
@@ -176,10 +179,11 @@ static void *flow_control_thread_func(void *arg) {
 
         long long total = usage_rx + usage_tx;
 
-        if (total >= config.much) {
-            set_airplane_mode(1);  /* 流量超限，开启飞行模式 */
-        } else {
-            set_airplane_mode(0);  /* 流量正常，关闭飞行模式 */
+        int want = (total >= config.much) ? 1 : 0;
+        /* 只在状态边沿写 modem，避免每 15s 重复 SetProperty 造成抖动 */
+        if (want != last_applied) {
+            set_airplane_mode(want);
+            last_applied = want;
         }
         sleep(15);
     }

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <time.h>
 #include <sys/utsname.h>
 #include <glib.h>
 #include "sysinfo.h"
@@ -139,6 +140,51 @@ extern int get_imsi(char *imsi, size_t size);
 extern const char *get_carrier_from_imsi(const char *imsi);
 extern int get_airplane_mode(void);
 
+/* 慢变字段缓存：IMEI/ICCID/IMSI/序列号/运营商每次都走 AT+D-Bus，
+ * 前端 30s 轮询 /api/info 时重复采集开销大。5 分钟 TTL，只在读到
+ * 非空值时缓存，避免 SIM 未就绪时被空值占位。 */
+#define SLOW_INFO_TTL_SEC 300
+static struct {
+    char serial[32];
+    char imei[20];
+    char iccid[24];
+    char imsi[20];
+    char carrier[32];
+    int valid;
+    time_t at;
+} g_slow_info = {0};
+
+static int slow_info_valid(void) {
+    return g_slow_info.valid &&
+           time(NULL) - g_slow_info.at < SLOW_INFO_TTL_SEC;
+}
+
+static void refresh_slow_info(void) {
+    char tmp_imsi[20] = {0};
+
+    get_serial(g_slow_info.serial, sizeof(g_slow_info.serial));
+    get_imei(g_slow_info.imei, sizeof(g_slow_info.imei));
+    get_iccid(g_slow_info.iccid, sizeof(g_slow_info.iccid));
+    if (get_imsi(tmp_imsi, sizeof(tmp_imsi)) == 0 && tmp_imsi[0] != '\0') {
+        strncpy(g_slow_info.imsi, tmp_imsi, sizeof(g_slow_info.imsi) - 1);
+        const char *carrier = get_carrier_from_imsi(tmp_imsi);
+        if (carrier) {
+            strncpy(g_slow_info.carrier, carrier, sizeof(g_slow_info.carrier) - 1);
+        }
+    }
+    /* 无 ICCID 说明 SIM 未就绪，不置 valid 以便下次轮询重试 */
+    if (g_slow_info.iccid[0] == '\0') {
+        return;
+    }
+    g_slow_info.valid = 1;
+    g_slow_info.at = time(NULL);
+}
+
+void invalidate_slow_info(void) {
+    g_slow_info.valid = 0;
+    g_slow_info.at = 0;
+}
+
 int get_system_info(SystemInfo *info) {
     struct utsname uts;
     char buf[256];
@@ -178,8 +224,11 @@ int get_system_info(SystemInfo *info) {
     /* 运行时间 */
     info->uptime = get_uptime();
 
-    /* 序列号 */
-    get_serial(info->serial, sizeof(info->serial));
+    /* 慢变字段（序列号/IMEI/ICCID/IMSI/运营商）走 5 分钟缓存 */
+    if (!slow_info_valid()) {
+        refresh_slow_info();
+    }
+    snprintf(info->serial, sizeof(info->serial), "%s", g_slow_info.serial);
 
     /* SIM 卡槽 */
     char ril_path[32];
@@ -210,17 +259,11 @@ int get_system_info(SystemInfo *info) {
         info->battery_capacity = atoi(buf);
     }
 
-    /* IMEI */
-    get_imei(info->imei, sizeof(info->imei));
-
-    /* ICCID */
-    get_iccid(info->iccid, sizeof(info->iccid));
-
-    /* IMSI 和运营商 */
-    if (get_imsi(info->imsi, sizeof(info->imsi)) == 0) {
-        const char *carrier = get_carrier_from_imsi(info->imsi);
-        strncpy(info->carrier, carrier, sizeof(info->carrier) - 1);
-    }
+    /* IMEI / ICCID / IMSI / 运营商，取自上面的慢变缓存 */
+    snprintf(info->imei, sizeof(info->imei), "%s", g_slow_info.imei);
+    snprintf(info->iccid, sizeof(info->iccid), "%s", g_slow_info.iccid);
+    snprintf(info->imsi, sizeof(info->imsi), "%s", g_slow_info.imsi);
+    snprintf(info->carrier, sizeof(info->carrier), "%s", g_slow_info.carrier);
 
     /* 飞行模式 */
     int airplane = get_airplane_mode();

@@ -69,6 +69,11 @@ double get_uptime(void);
 int get_serial(char *serial, size_t size);
 
 /**
+ * @brief 失效慢变字段缓存，切卡后必须调用
+ */
+void invalidate_slow_info(void);
+
+/**
  * @brief 获取当前 SIM 卡槽
  * @param slot 输出卡槽名 (slot1/slot2)
  * @param ril_path 输出 RIL 路径 (/ril_0 或 /ril_1)

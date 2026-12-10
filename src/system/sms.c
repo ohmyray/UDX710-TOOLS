@@ -768,7 +768,7 @@ void sms_maintenance(void) {
     static int check_count = 0;
     check_count++;
     
-    /* 每10次检查输出一次状态（约10秒一次，假设1秒调用一次） */
+    /* 每 10 次输出一次状态：维护由 http_server 每 30 秒调用，约 5 分钟一条 */
     if (check_count % 10 == 0) {
         printf("[SMS] 维护检查 #%d - D-Bus: %p, oFono: %d, 订阅ID: %u\n",
                check_count, (void*)g_sms_dbus_conn, g_ofono_available, g_signal_subscription_id);

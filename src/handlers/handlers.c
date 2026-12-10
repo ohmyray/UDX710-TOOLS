@@ -16,6 +16,7 @@
 #include "sysinfo.h"
 #include <dirent.h>
 #include <glib.h>
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -518,7 +519,14 @@ void handle_get_current_band(struct mg_connection *c,
     /* 5G 网络: AT+SPENGMD=0,14,1 */
     if (execute_at("AT+SPENGMD=0,14,1", &result) == 0 && result &&
         strlen(result) > 100) {
-      char data[64][16][32] = {{{0}}};
+      /* 32KB 矩阵改堆分配，避免嵌入式栈溢出 */
+      char (*data)[16][32] = calloc(64, sizeof(*data));
+      if (!data) {
+        g_free(result);
+        result = NULL;
+        HTTP_ERROR(c, 500, "Out of memory");
+        return;
+      }
       int rows = parse_cell_to_vec(result, data);
 
       if (rows > 15) {
@@ -545,6 +553,7 @@ void handle_get_current_band(struct mg_connection *c,
                "RSRQ=%.2f, SINR=%.2f\n",
                band, arfcn, pci, rsrp, rsrq, sinr);
       }
+      free(data);
     }
     if (result) {
       g_free(result);
@@ -554,7 +563,13 @@ void handle_get_current_band(struct mg_connection *c,
     /* 4G 网络: AT+SPENGMD=0,6,0 */
     if (execute_at("AT+SPENGMD=0,6,0", &result) == 0 && result &&
         strlen(result) > 100) {
-      char data[64][16][32] = {{{0}}};
+      char (*data)[16][32] = calloc(64, sizeof(*data));
+      if (!data) {
+        g_free(result);
+        result = NULL;
+        HTTP_ERROR(c, 500, "Out of memory");
+        return;
+      }
       int rows = parse_cell_to_vec(result, data);
 
       if (rows > 33) {
@@ -581,6 +596,7 @@ void handle_get_current_band(struct mg_connection *c,
                "RSRQ=%.2f, SINR=%.2f\n",
                band, arfcn, pci, rsrp, rsrq, sinr);
       }
+      free(data);
     }
     if (result) {
       g_free(result);

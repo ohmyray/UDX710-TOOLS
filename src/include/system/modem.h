@@ -55,7 +55,7 @@ int set_network_mode_for_slot(const char *mode, const char *slot);
 /**
  * @brief 切换 SIM 卡槽
  * @param slot 目标卡槽 (slot1 或 slot2)
- * @return 0 成功, -1 失败
+ * @return 0 成功, -1 失败已回滚, -2 目标卡槽无 SIM 未执行
  */
 int switch_slot(const char *slot);
 

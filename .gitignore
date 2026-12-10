@@ -5,6 +5,9 @@ web/dist/
 # Dependencies
 web/node_modules/
 
+# Local cross toolchain (Linaro 7.5 for glibc 2.27)
+tools/
+
 # IDE
 .vscode/
 .idea/

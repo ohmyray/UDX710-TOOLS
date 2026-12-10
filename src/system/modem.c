@@ -114,11 +114,16 @@ int switch_slot(const char *slot) {
     orig_datacard = ofono_get_datacard();
 
     /* 步骤1: 把当前卡槽设置为 LTE only (mode=5) */
-    ofono_network_set_mode_sync(other_ril, MODE_LTE_ONLY, OFONO_TIMEOUT_MS);
+    if (ofono_network_set_mode_sync(other_ril, MODE_LTE_ONLY,
+                                    OFONO_TIMEOUT_MS) != 0) {
+        printf("[Modem] 警告: %s 设为 LTE-only 失败，继续切换\n", other_ril);
+    }
     usleep(500 * 1000);  /* 500ms */
 
     /* 步骤2: 设置当前 ril 在线状态为 0 (关闭) */
-    ofono_modem_set_online(other_ril, 0, OFONO_TIMEOUT_MS);
+    if (ofono_modem_set_online(other_ril, 0, OFONO_TIMEOUT_MS) != 0) {
+        printf("[Modem] 警告: %s 下线失败，继续切换\n", other_ril);
+    }
 
     /* 步骤3: 设置目标 ril 在线状态为 1 (开启) */
     if (ofono_modem_set_online(target_ril, 1, OFONO_TIMEOUT_MS) != 0) {
@@ -134,8 +139,13 @@ int switch_slot(const char *slot) {
     /* 等待系统状态更新 */
     sleep(1);
 
-    /* 步骤5: 把目标卡槽设置为 auto 模式 (mode=9) */
-    ofono_network_set_mode_sync(target_ril, MODE_NR_5G_LTE_AUTO, OFONO_TIMEOUT_MS);
+    /* 步骤5: 把目标卡槽设置为 auto 模式 (mode=9)；失败则回滚，
+       否则会停留在 LTE-only，表现为"切卡成功但没 5G" */
+    if (ofono_network_set_mode_sync(target_ril, MODE_NR_5G_LTE_AUTO,
+                                    OFONO_TIMEOUT_MS) != 0) {
+        printf("[Modem] %s 设为 auto 模式失败，回滚\n", target_ril);
+        goto rollback;
+    }
 
     /* 步骤6: 校验数据卡确实切到了目标卡槽，而不是只看调用有没有报错 */
     if (get_current_slot(cur_slot, cur_ril) != 0 || strcmp(cur_slot, slot) != 0) {
@@ -151,15 +161,17 @@ rollback:
         if (target_online) {
             ofono_modem_set_online(target_ril, 0, OFONO_TIMEOUT_MS);
         }
-        if (orig_datacard) {
-            ofono_set_datacard(orig_datacard);
-        }
+        /* orig_datacard 为空时用原卡槽路径兜底，避免回滚后停在新卡 */
+        ofono_set_datacard(orig_datacard ? orig_datacard : other_ril);
         ofono_modem_set_online(other_ril, 1, OFONO_TIMEOUT_MS);
     }
 
     if (orig_datacard) {
         g_free(orig_datacard);
     }
+
+    /* 卡槽变了（含回滚），SIM 字段缓存必须失效 */
+    invalidate_slow_info();
 
     /* 步骤7: 重启数据连接监听（切换到新卡槽） */
     if (ofono_is_data_monitor_running()) {

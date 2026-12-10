@@ -11,73 +11,34 @@
 #include "airplane.h"
 #include "sysinfo.h"
 #include "ofono.h"
+#include "dbus_core.h"
 
 int send_at(const char *cmd, char **result) {
-    GDBusConnection *conn = NULL;
-    GVariant *ret = NULL;
-    GError *error = NULL;
-    int rc = -1;
-    char slot[16], ril_path[32];
-
-    if (!cmd || !result) return -1;
-    *result = NULL;
-
-    /* 获取当前 RIL 路径 */
-    if (get_current_slot(slot, ril_path) != 0 || strcmp(ril_path, "unknown") == 0) {
-        strcpy(ril_path, "/ril_0");  /* 默认使用 ril_0 */
-    }
-
-    /* 连接系统 D-Bus */
-    conn = g_bus_get_sync(G_BUS_TYPE_SYSTEM, NULL, &error);
-    if (!conn) {
-        if (error) g_error_free(error);
-        return -1;
-    }
-
-    /* 调用 SendAtcmd */
-    ret = g_dbus_connection_call_sync(
-        conn,
-        "org.ofono",
-        ril_path,
-        "org.ofono.Modem",
-        "SendAtcmd",
-        g_variant_new("(s)", cmd),
-        G_VARIANT_TYPE("(s)"),
-        G_DBUS_CALL_FLAGS_NONE,
-        8000,  /* 8秒超时 */
-        NULL,
-        &error
-    );
-
-    if (ret) {
-        const gchar *res_str = NULL;
-        g_variant_get(ret, "(s)", &res_str);
-        if (res_str) {
-            *result = g_strdup(res_str);
-            rc = 0;
-        }
-        g_variant_unref(ret);
-    }
-
-    if (error) g_error_free(error);
-    g_object_unref(conn);
-    return rc;
+    /* 统一走 execute_at：带互斥锁串行化，避免与 /api/at、能力探测并发
+       调用 oFono SendAtcmd 时相互冲突；同时复用重试与路径自适应逻辑。 */
+    return execute_at(cmd, result);
 }
 
 
 int get_airplane_mode(void) {
-    char *result = NULL;
-    int mode = -1;
+    char slot[16], ril_path[32];
+    int online = 0;
 
-    if (send_at("AT+CFUN?", &result) == 0 && result) {
-        if (strstr(result, "+CFUN: 0")) {
-            mode = 1;  /* 飞行模式开启 */
-        } else {
-            mode = 0;  /* 正常模式 */
-        }
-        g_free(result);
+    /* 与 set_airplane_mode 统一使用 Modem.Online 状态源 */
+    if (get_current_slot(slot, ril_path) == 0 &&
+        strcmp(ril_path, "unknown") != 0 &&
+        ofono_modem_get_online(ril_path, &online, OFONO_TIMEOUT_MS) == 0) {
+        return online ? 0 : 1;  /* 离线=飞行模式开启 */
     }
-    return mode;
+
+    /* 降级：oFono 属性不可用时读 AT+CFUN? */
+    char *result = NULL;
+    if (send_at("AT+CFUN?", &result) == 0 && result) {
+        int mode = strstr(result, "+CFUN: 0") ? 1 : 0;
+        g_free(result);
+        return mode;
+    }
+    return -1;
 }
 
 int set_airplane_mode(int enabled) {
