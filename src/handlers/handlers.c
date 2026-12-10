@@ -183,15 +183,21 @@ void handle_switch(struct mg_connection *c, struct mg_http_message *hm) {
 
   JsonBuilder *j = json_new();
   json_obj_open(j);
-  if (switch_slot(slot) == 0) {
+  int ret = switch_slot(slot);
+  if (ret == 0) {
     json_add_str(j, "status", "success");
     char msg[64];
     snprintf(msg, sizeof(msg), "Slot switched to %s successfully", slot);
     json_add_str(j, "message", msg);
   } else {
     json_add_str(j, "status", "error");
-    char msg[64];
-    snprintf(msg, sizeof(msg), "Failed to switch slot to %s", slot);
+    char msg[96];
+    if (ret == -2) {
+      snprintf(msg, sizeof(msg),
+               "No SIM card detected in %s, current slot kept", slot);
+    } else {
+      snprintf(msg, sizeof(msg), "Failed to switch slot to %s", slot);
+    }
     json_add_str(j, "message", msg);
   }
   json_obj_close(j);

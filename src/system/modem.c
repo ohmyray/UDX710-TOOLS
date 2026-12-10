@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <glib.h>
 #include "modem.h"
 #include "sysinfo.h"
 #include "ofono.h"
@@ -82,7 +83,10 @@ extern int ofono_is_initialized(void);
 
 int switch_slot(const char *slot) {
     char target_ril[16], other_ril[16];
-    char new_slot[16], new_ril[32];
+    char cur_slot[16], cur_ril[32];
+    char *orig_datacard = NULL;
+    int target_online = 0;
+    int rc = -1;
 
     if (!ofono_is_initialized() || !is_valid_slot(slot)) {
         return -1;
@@ -96,6 +100,19 @@ int switch_slot(const char *slot) {
         strcpy(other_ril, "/ril_0");
     }
 
+    /* 已经在该卡槽，重复点击不该重启 modem */
+    if (get_current_slot(cur_slot, cur_ril) == 0 && strcmp(cur_slot, slot) == 0) {
+        return 0;
+    }
+
+    /* 目标卡槽无卡时先返回，别把当前唯一的连接关掉 */
+    if (ofono_sim_present(target_ril, OFONO_TIMEOUT_MS) != 1) {
+        printf("[Modem] %s 无可用 SIM，拒绝切换到 %s\n", target_ril, slot);
+        return -2;
+    }
+
+    orig_datacard = ofono_get_datacard();
+
     /* 步骤1: 把当前卡槽设置为 LTE only (mode=5) */
     ofono_network_set_mode_sync(other_ril, MODE_LTE_ONLY, OFONO_TIMEOUT_MS);
     usleep(500 * 1000);  /* 500ms */
@@ -104,11 +121,14 @@ int switch_slot(const char *slot) {
     ofono_modem_set_online(other_ril, 0, OFONO_TIMEOUT_MS);
 
     /* 步骤3: 设置目标 ril 在线状态为 1 (开启) */
-    ofono_modem_set_online(target_ril, 1, OFONO_TIMEOUT_MS);
+    if (ofono_modem_set_online(target_ril, 1, OFONO_TIMEOUT_MS) != 0) {
+        goto rollback;
+    }
+    target_online = 1;
 
     /* 步骤4: 设置数据卡为目标 ril */
-    if (ofono_set_datacard(target_ril) == 0) {
-        return -1;
+    if (ofono_set_datacard(target_ril) != 1) {
+        goto rollback;
     }
 
     /* 等待系统状态更新 */
@@ -117,17 +137,36 @@ int switch_slot(const char *slot) {
     /* 步骤5: 把目标卡槽设置为 auto 模式 (mode=9) */
     ofono_network_set_mode_sync(target_ril, MODE_NR_5G_LTE_AUTO, OFONO_TIMEOUT_MS);
 
-    /* 验证切换结果 */
-    if (get_current_slot(new_slot, new_ril) != 0) {
-        return -1;
+    /* 步骤6: 校验数据卡确实切到了目标卡槽，而不是只看调用有没有报错 */
+    if (get_current_slot(cur_slot, cur_ril) != 0 || strcmp(cur_slot, slot) != 0) {
+        printf("[Modem] 切换校验失败，当前 %s\n", cur_slot);
+        goto rollback;
     }
 
-    /* 步骤6: 重启数据连接监听（切换到新卡槽） */
+    rc = 0;
+
+rollback:
+    if (rc != 0) {
+        printf("[Modem] 切换到 %s 失败，回滚到原卡槽\n", slot);
+        if (target_online) {
+            ofono_modem_set_online(target_ril, 0, OFONO_TIMEOUT_MS);
+        }
+        if (orig_datacard) {
+            ofono_set_datacard(orig_datacard);
+        }
+        ofono_modem_set_online(other_ril, 1, OFONO_TIMEOUT_MS);
+    }
+
+    if (orig_datacard) {
+        g_free(orig_datacard);
+    }
+
+    /* 步骤7: 重启数据连接监听（切换到新卡槽） */
     if (ofono_is_data_monitor_running()) {
         printf("[Modem] 切卡完成，重启数据连接监听...\n");
         ofono_stop_data_monitor();
         ofono_start_data_monitor();
     }
 
-    return 0;
+    return rc;
 }

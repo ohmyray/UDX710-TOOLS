@@ -88,6 +88,14 @@ int ofono_modem_set_online(const char* modem_path, int online, int timeout_ms);
 int ofono_set_datacard(const char* modem_path);
 
 /**
+ * 检查指定 modem 是否有可用 SIM
+ * @param modem_path modem 路径
+ * @param timeout_ms 超时时间
+ * @return 1 有卡, 0 无卡, -1 查询失败
+ */
+int ofono_sim_present(const char* modem_path, int timeout_ms);
+
+/**
  * 获取信号强度
  * @param modem_path modem 路径
  * @param strength 输出信号强度百分比 (0-100)

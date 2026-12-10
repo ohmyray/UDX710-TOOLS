@@ -1,5 +1,13 @@
 <script setup>
-import { getBands, lockBands as apiLockBands, unlockBands as apiUnlockBands, getCells, lockCell as apiLockCell, unlockCell as apiUnlockCell } from '../composables/useApi'
+import {
+  getCurrentBand,
+  getBands,
+  lockBands as apiLockBands,
+  unlockBands as apiUnlockBands,
+  getCells,
+  lockCell as apiLockCell,
+  unlockCell as apiUnlockCell
+} from '../composables/useApi'
 import { useToast } from '../composables/useToast'
 import { useConfirm } from '../composables/useConfirm'
 
@@ -8,11 +16,13 @@ const { success, error: showError } = useToast()
 const { confirm } = useConfirm()
 
 const bands = ref({ '4G_TDD': [], '4G_FDD': [], '5G': [] })
+const currentBand = ref('N/A')
 const cells = ref([])
 const loading = ref(false)
 const lockingBands = ref(false)
 const lockingCell = ref(false)
 const refreshing = ref(false)
+const showBandHelp = ref(false)
 
 // 自定义锁定相关状态
 const showCustomLock = ref(false)
@@ -78,6 +88,17 @@ async function fetchBands() {
   try { bands.value = await getBands() }
   catch (err) { showError(t('advanced.getBandsFailed') + ': ' + err.message) }
   finally { loading.value = false }
+}
+
+async function fetchCurrentBand() {
+  try {
+    const res = await getCurrentBand()
+    currentBand.value = res.Code === 0 && res.Data
+      ? `${res.Data.network_type} ${res.Data.band}`
+      : 'N/A'
+  } catch (err) {
+    currentBand.value = 'N/A'
+  }
 }
 
 async function handleLockBands() {
@@ -150,7 +171,7 @@ function getSignalColor(rsrp) {
   return 'text-red-500'
 }
 
-onMounted(() => { fetchBands(); fetchCells() })
+onMounted(() => { fetchBands(); fetchCells(); fetchCurrentBand() })
 </script>
 
 <template>
@@ -179,6 +200,30 @@ onMounted(() => { fetchBands(); fetchCells() })
             {{ lockingBands ? t('advanced.locking') : t('advanced.lock') }}
           </button>
         </div>
+      </div>
+
+      <div class="mb-4 flex flex-wrap items-center gap-2 text-xs">
+        <span class="px-2 py-1 rounded-full bg-cyan-500/10 text-cyan-500 dark:text-cyan-400">
+          当前驻留 {{ currentBand }}
+        </span>
+        <span class="text-slate-500 dark:text-white/40">
+          列表来自固件配置，非硬件枚举；勾选表示禁用该频段。
+        </span>
+        <button type="button" @click="showBandHelp = !showBandHelp"
+          :aria-expanded="showBandHelp" aria-label="如何确认设备真实频段"
+          title="如何确认设备真实频段"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 dark:text-white/50 hover:text-cyan-500 hover:border-cyan-500/50 transition-all">
+          <i class="fas fa-circle-question"></i>如何确认
+        </button>
+      </div>
+
+      <div v-if="showBandHelp"
+        class="mb-4 p-3 rounded-xl bg-cyan-50/70 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/30 text-xs text-slate-600 dark:text-white/70 space-y-1.5">
+        <p class="font-semibold text-slate-700 dark:text-white/80">设备模组：MEIG SRB876CB-LED（美格智能 5G Mi-Fi 方案）</p>
+        <p>1. 当前驻留频段：首页「当前连接频段」或 AT 调试页 <code class="px-1 rounded bg-white/70 dark:bg-white/10">AT+SPLBAND</code>；实测为 5G NR N78。</p>
+        <p>2. 模组型号：AT 调试页 <code class="px-1 rounded bg-white/70 dark:bg-white/10">ATI</code> 可查看，本机为 MEIG SRB876CB-LED。</p>
+        <p>3. 频段锁定位掩码：<code class="px-1 rounded bg-white/70 dark:bg-white/10">AT+SPLBAND=0</code>（4G）、<code class="px-1 rounded bg-white/70 dark:bg-white/10">=3</code>（5G）。</p>
+        <p>4. 下方列表来自固件配置，并非硬件枚举；公开资料未披露该型号完整频段表，硬件能力以模组 datasheet 为准。</p>
       </div>
 
       <!-- 4G TDD -->

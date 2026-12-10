@@ -512,6 +512,50 @@ int ofono_set_datacard(const char *modem_path) {
   return 1;
 }
 
+int ofono_sim_present(const char *modem_path, int timeout_ms) {
+  GError *error = NULL;
+  GVariant *result = NULL;
+  GVariant *props = NULL;
+  GVariant *present = NULL;
+  GDBusProxy *proxy = NULL;
+  int ret = -1;
+
+  if (!modem_path || !ensure_connection()) {
+    return -1;
+  }
+
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+                                OFONO_SERVICE, modem_path,
+                                "org.ofono.SimManager", NULL, &error);
+  if (!proxy) {
+    if (error)
+      g_error_free(error);
+    return -1;
+  }
+
+  result = g_dbus_proxy_call_sync(proxy, "GetProperties", NULL,
+                                  G_DBUS_CALL_FLAGS_NONE, timeout_ms, NULL,
+                                  &error);
+  if (!result) {
+    if (error)
+      g_error_free(error);
+    g_object_unref(proxy);
+    return -1;
+  }
+
+  g_variant_get(result, "(@a{sv})", &props);
+  present = g_variant_lookup_value(props, "Present", G_VARIANT_TYPE_BOOLEAN);
+  if (present) {
+    ret = g_variant_get_boolean(present) ? 1 : 0;
+    g_variant_unref(present);
+  }
+
+  g_variant_unref(props);
+  g_variant_unref(result);
+  g_object_unref(proxy);
+  return ret;
+}
+
 int ofono_network_get_signal_strength(const char *modem_path, int *strength,
                                       int *dbm, int timeout_ms) {
   GError *error = NULL;
