@@ -4,9 +4,11 @@ import {
   getFirewallRules,
   getListeningPorts
 } from '../composables/useApi'
+import { useConfirm } from '../composables/useConfirm'
 import { useToast } from '../composables/useToast'
 
 const { success, error: showError } = useToast()
+const { confirm } = useConfirm()
 
 const activeTab = ref('ports')
 const ports = ref([])
@@ -129,7 +131,13 @@ async function addRule() {
 }
 
 async function removeRule(rule) {
-  if (!window.confirm(`确定删除第 ${rule.num} 条防火墙规则？`)) return
+  const accepted = await confirm({
+    title: '删除防火墙规则',
+    message: `确定删除第 ${rule.num} 条规则？此操作立即生效。`,
+    confirmText: '删除',
+    danger: true
+  })
+  if (!accepted) return
   actionLoading.value = true
   try {
     checkResult(await executeShell(`iptables -D INPUT_SERVICE_CUST_ACL ${rule.num}`), '删除规则')

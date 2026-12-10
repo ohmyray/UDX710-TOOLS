@@ -145,6 +145,8 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
                   <i class="fas fa-plug text-white"></i>
                 </div>
                 <button @click="toggleCharging" :disabled="manualControlling"
+                  :title="batteryStatus.charging ? '停止充电' : '开始充电'"
+                  :aria-label="batteryStatus.charging ? '停止充电' : '开始充电'"
                   class="px-3 py-1.5 text-xs rounded-lg transition-all" :class="batteryStatus.charging ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30' : 'bg-green-500/20 text-green-400 hover:bg-green-500/30'">
                   <i :class="manualControlling ? 'fas fa-spinner animate-spin' : (batteryStatus.charging ? 'fas fa-stop' : 'fas fa-play')"></i>
                 </button>

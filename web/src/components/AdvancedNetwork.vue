@@ -359,6 +359,7 @@ onMounted(() => { fetchBands(); fetchCells() })
               </div>
             </div>
             <button @click="handleLockCell(cell)" :disabled="lockingCell"
+              :title="t('advanced.lockCell')" :aria-label="t('advanced.lockCell')"
               class="ml-2 px-2 py-1.5 bg-cyan-500 text-white text-xs rounded-lg hover:bg-cyan-600 transition-all disabled:opacity-50 opacity-0 group-hover:opacity-100">
               <i class="fas fa-lock"></i>
             </button>

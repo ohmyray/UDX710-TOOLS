@@ -9,6 +9,7 @@ const { confirm } = useConfirm()
 
 const systemInfo = inject('systemInfo')
 const loading = inject('loading')
+const navigate = inject('navigate', () => {})
 const clearingCache = ref(false)
 
 // IMEI/ICCID 显示控制
@@ -150,7 +151,25 @@ async function handleClearCache() {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="monitor-page space-y-6">
+    <div class="monitor-shortcuts">
+      <button @click="navigate('process')">
+        <font-awesome-icon icon="list" />
+        <span>进程查看</span>
+      </button>
+      <button @click="navigate('firewall')">
+        <font-awesome-icon icon="shield-halved" />
+        <span>端口防火墙</span>
+      </button>
+      <button @click="navigate('disk')">
+        <font-awesome-icon icon="database" />
+        <span>磁盘空间</span>
+      </button>
+      <button @click="navigate('traffic')">
+        <font-awesome-icon icon="gauge-high" />
+        <span>流量统计</span>
+      </button>
+    </div>
     <!-- 当前连接频段 - 炫酷卡片 -->
     <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-50/80 via-purple-50/60 to-pink-50/40 dark:from-indigo-600/20 dark:via-purple-600/20 dark:to-pink-600/20 border border-slate-200/60 dark:border-white/10 p-6 shadow-xl shadow-indigo-100/50 dark:shadow-black/20 hover:shadow-2xl hover:shadow-indigo-200/60 dark:hover:shadow-black/30 transition-all duration-500">
       <!-- 动态背景装饰 -->
@@ -183,7 +202,8 @@ async function handleClearCache() {
               </span>
             </div>
             <!-- 刷新按钮 -->
-            <button @click="fetchCurrentBand" :disabled="bandLoading" 
+            <button @click="fetchCurrentBand" :disabled="bandLoading"
+              title="刷新频段信息" aria-label="刷新频段信息"
               class="group px-3 py-2 bg-white/80 dark:bg-white/10 backdrop-blur text-slate-700 dark:text-white/80 text-sm rounded-xl hover:bg-white dark:hover:bg-white/20 transition-all border border-slate-300 dark:border-white/10">
               <font-awesome-icon v-if="bandLoading" icon="spinner" spin />
               <font-awesome-icon v-else icon="sync-alt" class="group-hover:rotate-180 transition-transform duration-500" />
@@ -481,20 +501,30 @@ async function handleClearCache() {
                 </div>
               </div>
             </div>
-            <div @click="showImei = !showImei" class="group p-3 bg-slate-100 dark:bg-white/5 rounded-xl hover:bg-slate-200 dark:hover:bg-white/10 transition-all flex justify-between items-center cursor-pointer select-none">
+            <button
+              type="button"
+              :aria-label="showImei ? '隐藏 IMEI' : '显示 IMEI'"
+              @click="showImei = !showImei"
+              class="group w-full p-3 bg-slate-100 dark:bg-white/5 rounded-xl hover:bg-slate-200 dark:hover:bg-white/10 transition-all flex justify-between items-center cursor-pointer select-none text-left"
+            >
               <span class="text-slate-600 dark:text-white/60 text-sm"><i class="fas fa-fingerprint mr-2 text-blue-400"></i>{{ t('monitor.imei') }}</span>
-              <div class="flex items-center space-x-2">
+              <span class="flex items-center space-x-2">
                 <span class="text-slate-900 dark:text-white font-mono text-sm transition-all duration-300">{{ maskValue(systemInfo?.imei, showImei) }}</span>
                 <font-awesome-icon :icon="showImei ? 'eye' : 'eye-slash'" :class="showImei ? 'text-blue-400' : 'text-slate-400'" class="text-xs transition-all duration-300" />
-              </div>
-            </div>
-            <div @click="showIccid = !showIccid" class="group p-3 bg-slate-100 dark:bg-white/5 rounded-xl hover:bg-slate-200 dark:hover:bg-white/10 transition-all flex justify-between items-center cursor-pointer select-none">
+              </span>
+            </button>
+            <button
+              type="button"
+              :aria-label="showIccid ? '隐藏 ICCID' : '显示 ICCID'"
+              @click="showIccid = !showIccid"
+              class="group w-full p-3 bg-slate-100 dark:bg-white/5 rounded-xl hover:bg-slate-200 dark:hover:bg-white/10 transition-all flex justify-between items-center cursor-pointer select-none text-left"
+            >
               <span class="text-slate-600 dark:text-white/60 text-sm"><i class="fas fa-sim-card mr-2 text-green-400"></i>{{ t('monitor.iccid') }}</span>
-              <div class="flex items-center space-x-2">
+              <span class="flex items-center space-x-2">
                 <span class="text-slate-900 dark:text-white font-mono text-sm transition-all duration-300">{{ maskValue(systemInfo?.iccid, showIccid) }}</span>
                 <font-awesome-icon :icon="showIccid ? 'eye' : 'eye-slash'" :class="showIccid ? 'text-green-400' : 'text-slate-400'" class="text-xs transition-all duration-300" />
-              </div>
-            </div>
+              </span>
+            </button>
           </div>
         </div>
       </div>
@@ -606,3 +636,68 @@ async function handleClearCache() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.monitor-page .monitor-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.monitor-page .monitor-shortcuts button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+.monitor-page .monitor-shortcuts button:hover {
+  border-color: var(--ui-border-strong);
+  color: var(--ui-accent);
+}
+
+.monitor-page .blur-3xl,
+.monitor-page .blur-xl { display: none !important; }
+.monitor-page .rounded-3xl { border-radius: var(--ui-radius) !important; }
+.monitor-page .shadow-xl,
+.monitor-page .shadow-2xl { box-shadow: none !important; }
+.monitor-page [class*="border-slate-200"],
+.monitor-page [class*="border-white/10"],
+.monitor-page [class*="border-white/5"] { border-color: var(--ui-border) !important; }
+.monitor-page [class*="bg-white"],
+.monitor-page [class*="bg-slate-100"],
+.monitor-page [class*="dark:bg-white/5"] { background-color: var(--ui-surface-2) !important; }
+
+.monitor-page .rounded-3xl.bg-gradient-to-br {
+  background: var(--ui-surface) !important;
+}
+
+.monitor-page .bg-gradient-to-br {
+  background-image: none !important;
+  background-color: var(--ui-accent-soft) !important;
+  box-shadow: none !important;
+}
+
+.monitor-page .bg-gradient-to-br:not(.rounded-3xl) svg,
+.monitor-page .bg-gradient-to-br:not(.rounded-3xl) i {
+  color: var(--ui-accent) !important;
+}
+
+.monitor-page .group.overflow-hidden * { min-width: 0; }
+.monitor-page .group.overflow-hidden p,
+.monitor-page .group.overflow-hidden span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .monitor-page .monitor-shortcuts { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .monitor-page .monitor-shortcuts button { justify-content: center; }
+}
+</style>

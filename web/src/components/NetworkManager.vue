@@ -1,5 +1,14 @@
 <script setup>
-import { toggleAirplaneMode, setNetworkMode, switchSlot, getDataStatus, setDataStatus, getRoamingStatus, setRoamingAllowed } from '../composables/useApi'
+import {
+  executeShell,
+  toggleAirplaneMode,
+  setNetworkMode,
+  switchSlot,
+  getDataStatus,
+  setDataStatus,
+  getRoamingStatus,
+  setRoamingAllowed
+} from '../composables/useApi'
 import { useToast } from '../composables/useToast'
 
 const { t } = useI18n()
@@ -10,7 +19,43 @@ const systemInfo = inject('systemInfo')
 const airplaneMode = ref(false)
 const selectedNetworkMode = ref('')
 const currentSlot = ref('slot1')
+const simSlots = ref([])
+const slotsLoading = ref(true)
 const saving = ref(false)
+
+function parseProp(text, key, type = 'string') {
+  const pattern = new RegExp(`"${key}"\\s*\\n\\s*variant\\s+${type}\\s+(${type === 'boolean' ? 'true|false' : '"[^"]+"'})`)
+  const match = String(text || '').match(pattern)
+  if (!match) return type === 'boolean' ? false : ''
+  return type === 'boolean' ? match[1] === 'true' : match[1].slice(1, -1)
+}
+
+async function detectSimSlots() {
+  slotsLoading.value = true
+  try {
+    const listRes = await executeShell('dbus-send --system --dest=org.ofono --print-reply / org.ofono.Manager.GetModems')
+    if (listRes.Code !== 0) throw new Error(listRes.Error || '读取调制解调器失败')
+    const paths = [...String(listRes.Data || '').matchAll(/"\/ril_(\d+)"/g)].map((match) => `/ril_${match[1]}`)
+    const details = await Promise.all(paths.map(async (ril) => {
+      const res = await executeShell(`dbus-send --system --dest=org.ofono --print-reply ${ril} org.ofono.SimManager.GetProperties`)
+      const data = res.Code === 0 ? res.Data : ''
+      return {
+        id: `slot${Number(ril.match(/\d+/)[0]) + 1}`,
+        ril,
+        present: parseProp(data, 'Present', 'boolean'),
+        iccid: parseProp(data, 'CardIdentifier')
+      }
+    }))
+    const active = details.filter((slot) => slot.present || slot.iccid)
+    simSlots.value = active.length ? active : [{ id: currentSlot.value || 'slot1', ril: '', present: false, iccid: '' }]
+  } catch (err) {
+    simSlots.value = [{ id: currentSlot.value || 'slot1', ril: '', present: false, iccid: '' }]
+  } finally {
+    slotsLoading.value = false
+  }
+}
+
+onMounted(detectSimSlots)
 
 // 数据连接和漫游状态
 const dataActive = ref(false)
@@ -242,65 +287,52 @@ onMounted(() => {
           {{ t('network.simSlot') }}
         </h3>
         
-        <div class="space-y-4">
-          <!-- SIM卡槽1 -->
-          <div 
-            class="p-4 rounded-xl border transition-all cursor-pointer"
-            :class="currentSlot === 'slot1' 
-              ? 'bg-gradient-to-r from-green-500/20 to-emerald-500/20 border-green-500/50' 
-              : 'bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/10 hover:border-slate-400 dark:hover:border-white/30'"
-            @click="handleSlotSwitch('slot1')"
-          >
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="w-12 h-12 rounded-xl flex items-center justify-center"
-                  :class="currentSlot === 'slot1' ? 'bg-green-500/30' : 'bg-slate-200 dark:bg-white/10'">
-                  <i class="fas fa-sim-card text-xl" :class="currentSlot === 'slot1' ? 'text-green-400' : 'text-slate-400 dark:text-white/40'"></i>
-                </div>
-                <div>
-                  <p class="text-slate-900 dark:text-white font-medium">{{ t('network.slot1') }}</p>
-                  <p class="text-slate-500 dark:text-white/50 text-sm">{{ currentSlot === 'slot1' ? t('common.enabled') : '' }}</p>
-                </div>
-              </div>
-              <div v-if="currentSlot === 'slot1'" class="flex items-center space-x-2">
-                <span class="px-2 py-1 bg-green-500/20 text-green-400 text-xs rounded-full">{{ t('common.enabled') }}</span>
-                <i class="fas fa-check-circle text-green-400"></i>
-              </div>
-            </div>
-            <div v-if="currentSlot === 'slot1'" class="mt-3 pt-3 border-t border-slate-200 dark:border-white/10">
-              <p class="text-slate-500 dark:text-white/50 text-sm">{{ t('monitor.signalStrength') }}: <span class="text-green-600 dark:text-green-400 font-medium">{{ systemInfo?.signal_strength ?? 'N/A' }}</span></p>
-            </div>
-          </div>
-
-          <!-- SIM卡槽2 -->
-          <div 
-            class="p-4 rounded-xl border transition-all cursor-pointer"
-            :class="currentSlot === 'slot2' 
-              ? 'bg-gradient-to-r from-green-500/20 to-emerald-500/20 border-green-500/50' 
-              : 'bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/10 hover:border-slate-400 dark:hover:border-white/30'"
-            @click="handleSlotSwitch('slot2')"
-          >
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="w-12 h-12 rounded-xl flex items-center justify-center"
-                  :class="currentSlot === 'slot2' ? 'bg-green-500/30' : 'bg-slate-200 dark:bg-white/10'">
-                  <i class="fas fa-sim-card text-xl" :class="currentSlot === 'slot2' ? 'text-green-400' : 'text-slate-400 dark:text-white/40'"></i>
-                </div>
-                <div>
-                  <p class="text-slate-900 dark:text-white font-medium">{{ t('network.slot2') }}</p>
-                  <p class="text-slate-500 dark:text-white/50 text-sm">{{ currentSlot === 'slot2' ? t('common.enabled') : '' }}</p>
-                </div>
-              </div>
-              <div v-if="currentSlot === 'slot2'" class="flex items-center space-x-2">
-                <span class="px-2 py-1 bg-green-500/20 text-green-400 text-xs rounded-full">{{ t('common.enabled') }}</span>
-                <i class="fas fa-check-circle text-green-400"></i>
-              </div>
-            </div>
-            <div v-if="currentSlot === 'slot2'" class="mt-3 pt-3 border-t border-slate-200 dark:border-white/10">
-              <p class="text-slate-500 dark:text-white/50 text-sm">{{ t('monitor.signalStrength') }}: <span class="text-green-600 dark:text-green-400 font-medium">{{ systemInfo?.signal_strength ?? 'N/A' }}</span></p>
-            </div>
-          </div>
+        <div v-if="slotsLoading" class="py-8 text-center text-sm text-slate-500 dark:text-white/50">
+          正在检测 SIM 卡…
         </div>
+        <template v-else>
+          <p class="text-xs text-slate-500 dark:text-white/50 mb-4">
+            检测到 {{ simSlots.length }} 个可用 SIM 卡
+          </p>
+          <div class="space-y-4">
+            <button
+              v-for="slot in simSlots"
+              :key="slot.id"
+              type="button"
+              class="w-full p-4 rounded-xl border transition-all text-left"
+              :class="currentSlot === slot.id
+                ? 'bg-gradient-to-r from-green-500/20 to-emerald-500/20 border-green-500/50'
+                : 'bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/10 hover:border-slate-400 dark:hover:border-white/30'"
+              :title="currentSlot === slot.id ? '当前卡槽' : `切换到 ${t(slot.id === 'slot1' ? 'network.slot1' : 'network.slot2')}`"
+              @click="handleSlotSwitch(slot.id)"
+            >
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                  <div class="w-12 h-12 rounded-xl flex items-center justify-center"
+                    :class="currentSlot === slot.id ? 'bg-green-500/30' : 'bg-slate-200 dark:bg-white/10'">
+                    <i class="fas fa-sim-card text-xl" :class="currentSlot === slot.id ? 'text-green-400' : 'text-slate-400 dark:text-white/40'"></i>
+                  </div>
+                  <div>
+                    <p class="text-slate-900 dark:text-white font-medium">{{ t(slot.id === 'slot1' ? 'network.slot1' : 'network.slot2') }}</p>
+                    <p class="text-slate-500 dark:text-white/50 text-sm">
+                      {{ currentSlot === slot.id ? t('common.enabled') : (slot.present ? '已插入' : '') }}
+                    </p>
+                    <p v-if="slot.iccid" class="text-slate-400 dark:text-white/40 text-xs mt-1">
+                      ICCID {{ slot.iccid.slice(0, 4) + '****' + slot.iccid.slice(-4) }}
+                    </p>
+                  </div>
+                </div>
+                <div v-if="currentSlot === slot.id" class="flex items-center space-x-2">
+                  <span class="px-2 py-1 bg-green-500/20 text-green-400 text-xs rounded-full">{{ t('common.enabled') }}</span>
+                  <i class="fas fa-check-circle text-green-400"></i>
+                </div>
+              </div>
+              <div v-if="currentSlot === slot.id" class="mt-3 pt-3 border-t border-slate-200 dark:border-white/10">
+                <p class="text-slate-500 dark:text-white/50 text-sm">{{ t('monitor.signalStrength') }}: <span class="text-green-600 dark:text-green-400 font-medium">{{ systemInfo?.signal_strength ?? 'N/A' }}</span></p>
+              </div>
+            </button>
+          </div>
+        </template>
       </div>
     </div>
 

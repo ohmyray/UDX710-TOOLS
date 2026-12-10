@@ -185,9 +185,11 @@ onUnmounted(() => {
           <p class="text-slate-500 dark:text-white/50 text-sm">{{ t('netif.subtitle') }}</p>
         </div>
       </div>
-      <button 
+      <button
         @click="fetchInterfaces"
         :disabled="loading"
+        title="刷新网络接口"
+        aria-label="刷新网络接口"
         class="px-4 py-2 bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 rounded-xl transition-colors"
       >
         <i :class="loading ? 'fas fa-spinner animate-spin' : 'fas fa-sync-alt'" class="text-slate-600 dark:text-white/60"></i>

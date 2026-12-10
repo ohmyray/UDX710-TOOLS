@@ -32,15 +32,23 @@ body {
   touch-action: manipulation;
 }
 
-/* 可点击元素最小触控区域 */
-button, 
-a, 
+/* 可点击元素触控优化 */
+button,
+a,
 [role="button"],
 input[type="checkbox"],
 input[type="radio"],
 select {
-  min-height: 44px;
-  min-width: 44px;
+  touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  button,
+  a,
+  [role="button"],
+  select {
+    min-height: 44px;
+  }
 }
 
 /* 表单控件移动端优化 */
@@ -843,4 +851,27 @@ html:not(.dark) .ui-bottom-nav { background: rgba(255, 255, 255, 0.95); }
   .ui-login-brand h1 { margin: 14px 0 4px; font-size: 24px; }
   .ui-login-features { display: none; }
   .ui-login-form { padding: 24px; }
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .ui-nav-item,
+  .ui-bottom-item,
+  .ui-icon-btn,
+  .ui-collapse-btn {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

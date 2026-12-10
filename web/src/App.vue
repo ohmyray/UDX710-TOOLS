@@ -262,6 +262,7 @@ function handleMenuClick(menuId) {
     lockBodyScroll(false)
   }
 }
+provide('navigate', handleMenuClick)
 
 // 系统信息数据
 const systemInfo = ref({})

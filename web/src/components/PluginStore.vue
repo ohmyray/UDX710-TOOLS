@@ -974,6 +974,7 @@ onMounted(() => {
           </div>
           <!-- 刷新 -->
           <button @click="fetchPlugins" :disabled="loading"
+            title="刷新插件列表" aria-label="刷新插件列表"
             class="w-7 h-7 sm:w-8 sm:h-8 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-white/50 rounded-lg sm:rounded-xl text-xs transition-all flex items-center justify-center flex-shrink-0">
             <font-awesome-icon :icon="loading ? 'spinner' : 'sync-alt'" :class="loading ? 'animate-spin' : ''" />
           </button>
@@ -1349,5 +1350,12 @@ onMounted(() => {
 :deep(#plugin-container) input,
 :deep(#plugin-container) textarea {
   @apply w-full px-3 py-2 bg-white dark:bg-white/10 border border-slate-200 dark:border-white/20 rounded-lg text-slate-900 dark:text-white text-sm;
+}
+
+@media (max-width: 767px) {
+  .flex.items-start.justify-between.mb-3 { flex-wrap: wrap; gap: 8px; }
+  .flex.items-start.justify-between.mb-3 > div:last-child { margin-left: auto; opacity: 1; gap: 4px; }
+  .flex.items-start.justify-between.mb-3 > div:first-child { width: 40px; height: 40px; }
+  .flex.items-start.justify-between.mb-3 > div:last-child button { width: 28px; height: 28px; }
 }
 </style>
