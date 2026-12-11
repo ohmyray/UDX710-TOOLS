@@ -29,17 +29,13 @@ static int generate_token(char *token, size_t size)
     uint8_t random_bytes[32];
     int fd = open("/dev/urandom", O_RDONLY);
     if (fd < 0) {
-        /* 备用方案：使用时间和进程ID */
-        srand((unsigned int)(time(NULL) ^ getpid()));
-        for (int i = 0; i < 32; i++) {
-            random_bytes[i] = (uint8_t)(rand() & 0xFF);
-        }
-    } else {
-        ssize_t n = read(fd, random_bytes, 32);
-        close(fd);
-        if (n != 32) {
-            return -1;
-        }
+        /* 不用 time+rand 兜底：token 可预测会让鉴权形同虚设 */
+        return -1;
+    }
+    ssize_t n = read(fd, random_bytes, 32);
+    close(fd);
+    if (n != 32) {
+        return -1;
     }
     
     /* 转换为hex字符串 */
@@ -142,6 +138,8 @@ int auth_login(const char *password, char *token, size_t token_size)
     
     /* 验证密码 */
     if (verify_password(password) != 0) {
+        /* 失败延时抬高在线爆破成本（默认密码是 admin，风险更高） */
+        sleep(1);
         printf("[AUTH] 密码错误\n");
         return -1;
     }

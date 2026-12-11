@@ -17,6 +17,8 @@
 #include <dirent.h>
 #include <glib.h>
 #include <time.h>
+#include <ctype.h>
+#include <sys/stat.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -774,6 +776,12 @@ void handle_sms_webhook_save(struct mg_connection *c,
   mg_json_get_str_to_buf(hm->body, "$.body", config.body, sizeof(config.body));
   mg_json_get_str_to_buf(hm->body, "$.headers", config.headers,
                          sizeof(config.headers));
+
+  /* url/headers 会被单引号拼进 popen 的 curl 命令，拒绝单引号阻断注入 */
+  if (strchr(config.url, '\'') || strchr(config.headers, '\'')) {
+    HTTP_JSON(c, 400, "{\"success\":false,\"msg\":\"URL或Header含非法字符\"}");
+    return;
+  }
 
   if (sms_save_webhook_config(&config) == 0) {
     HTTP_SUCCESS(c, "配置已保存");
@@ -1678,6 +1686,22 @@ void handle_script_upload(struct mg_connection *c, struct mg_http_message *hm) {
     return;
   }
 
+  /* 脚本名用于路径拼接且曾拼进 system()，限制为安全字符集，
+     防止路径穿越与命令注入 */
+  for (const char *p = name; *p; p++) {
+    if (!isalnum((unsigned char)*p) && *p != '_' && *p != '-' && *p != '.') {
+      JsonBuilder *j = json_new();
+      json_obj_open(j);
+      json_add_int(j, "Code", 1);
+      json_add_str(j, "Error", "脚本名称含非法字符");
+      json_add_null(j, "Data");
+      json_obj_close(j);
+      HTTP_OK_FREE(c, json_finish(j));
+      free(content_str);
+      return;
+    }
+  }
+
   /* 确保目录存在 */
   char mkdir_cmd[512];
   snprintf(mkdir_cmd, sizeof(mkdir_cmd), "mkdir -p %s", SCRIPTS_DIR);
@@ -1693,10 +1717,8 @@ void handle_script_upload(struct mg_connection *c, struct mg_http_message *hm) {
   if (f) {
     fputs(content_str, f);
     fclose(f);
-    /* 添加执行权限 */
-    char chmod_cmd[512];
-    snprintf(chmod_cmd, sizeof(chmod_cmd), "chmod +x %s", filepath);
-    system(chmod_cmd);
+    /* 添加执行权限：直接调用 chmod，避免拼进 system() 造成注入 */
+    chmod(filepath, 0755);
     json_add_int(j, "Code", 0);
     json_add_str(j, "Error", "");
     json_add_str(j, "Data", "脚本上传成功");
@@ -2834,6 +2856,13 @@ void handle_ipv6_proxy_config_set(struct mg_connection *c,
     strncpy(config.webhook_headers, headers,
             sizeof(config.webhook_headers) - 1);
     free(headers);
+  }
+
+  /* url/headers 会拼进 popen 的 curl 命令，拒绝单引号阻断注入 */
+  if (strchr(config.webhook_url, '\'') ||
+      strchr(config.webhook_headers, '\'')) {
+    HTTP_JSON(c, 400, "{\"status\":\"error\",\"message\":\"Webhook URL或Header含非法字符\"}");
+    return;
   }
 
   if (ipv6_proxy_set_config(&config) == 0) {

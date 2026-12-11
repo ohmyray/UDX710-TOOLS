@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 /* 外部函数 - 获取ICCID */
 extern int get_iccid(char *iccid, size_t size);
@@ -245,10 +246,11 @@ int security_verify(const SecurityVerifyRequest *req) {
   compute_answer_hash(req->answer1, answer1_hash);
   compute_answer_hash(req->answer2, answer2_hash);
 
-  /* 验证答案 */
+  /* 验证答案：失败延时，抬高匿名爆破密保答案的成本 */
   if (strcmp(answer1_hash, stored_hash1) != 0 ||
       strcmp(answer2_hash, stored_hash2) != 0) {
     printf("[Security] 验证失败：答案错误\n");
+    sleep(1);
     return -1;
   }
 

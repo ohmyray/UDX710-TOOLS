@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <time.h>
 #include <sys/stat.h>
 #include "mongoose.h"
@@ -80,6 +81,30 @@ void handle_set_reboot(struct mg_connection *c, struct mg_http_message *hm) {
     if (strlen(day) == 0 || strlen(hour) == 0 || strlen(minute) == 0) {
         HTTP_JSON(c, 400, "{\"success\":false,\"msg\":\"Missing parameters\"}");
         return;
+    }
+
+    /* 三个参数会拼进 sh -c 的 cron 命令，必须只含数字及 cron 分隔符，
+       否则单引号可闭合并注入任意命令（已认证 RCE） */
+    for (int i = 0; day[i]; i++) {
+        if (!isdigit((unsigned char)day[i]) && day[i] != ',' &&
+            day[i] != '-' && day[i] != '*') {
+            HTTP_JSON(c, 400, "{\"success\":false,\"msg\":\"Invalid day\"}");
+            return;
+        }
+    }
+    for (int i = 0; hour[i]; i++) {
+        if (!isdigit((unsigned char)hour[i]) && hour[i] != ',' &&
+            hour[i] != '-' && hour[i] != '*') {
+            HTTP_JSON(c, 400, "{\"success\":false,\"msg\":\"Invalid hour\"}");
+            return;
+        }
+    }
+    for (int i = 0; minute[i]; i++) {
+        if (!isdigit((unsigned char)minute[i]) && minute[i] != ',' &&
+            minute[i] != '-' && minute[i] != '*') {
+            HTTP_JSON(c, 400, "{\"success\":false,\"msg\":\"Invalid minute\"}");
+            return;
+        }
     }
 
     /* 确保目录存在 */

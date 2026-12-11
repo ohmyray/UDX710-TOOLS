@@ -59,21 +59,18 @@ static int is_auth_whitelist(const char *uri, const char *method,
   /* 公开信息API - 仅GET请求无需认证 */
   int is_get = (method_len == 3 && memcmp(method, "GET", 3) == 0);
   if (is_get) {
-    if (strncmp(uri, "/api/info", 9) == 0)
-      return 1;
+    /* /api/info 含 IMEI/ICCID/IMSI 等设备标识，必须鉴权，不要放白名单 */
     if (strncmp(uri, "/api/charge/config", 18) == 0)
       return 1;
     if (strncmp(uri, "/api/current_band", 17) == 0)
       return 1;
   }
 
-  /* 设备控制API - POST和OPTIONS请求无需认证（OPTIONS用于CORS预检） */
   int is_post = (method_len == 4 && memcmp(method, "POST", 4) == 0);
   int is_options = (method_len == 7 && memcmp(method, "OPTIONS", 7) == 0);
-  if (is_post || is_options) {
-    if (strncmp(uri, "/api/device_control", 19) == 0)
-      return 1;
-  }
+  /* 设备控制（重启/关机）必须鉴权；仅 OPTIONS 预检放行 */
+  if (is_options && strncmp(uri, "/api/device_control", 19) == 0)
+    return 1;
 
   /* 忘记密码相关API - 无需认证 */
   if (is_get) {
