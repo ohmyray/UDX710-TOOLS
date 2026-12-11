@@ -608,7 +608,7 @@ int apn_clear_all(void) {
         for (int i = 0; i < count; i++) {
             if (strcmp(contexts[i].context_type, "internet") == 0) {
                 /* 重置为空配置 */
-                ofono_set_apn_properties(
+                int ret = ofono_set_apn_properties(
                     contexts[i].path,
                     "",      /* 清空APN */
                     "dual",  /* 默认协议 */
@@ -616,7 +616,11 @@ int apn_clear_all(void) {
                     NULL,    /* 清空密码 */
                     "chap"   /* 默认认证 */
                 );
-                printf("[APN] 已清除 %s 的APN配置\n", contexts[i].path);
+                if (ret != 0) {
+                    printf("[APN] 清除 %s 的APN配置失败 (ret=%d)\n", contexts[i].path, ret);
+                } else {
+                    printf("[APN] 已清除 %s 的APN配置\n", contexts[i].path);
+                }
             }
         }
     }

@@ -1429,21 +1429,28 @@ int ofono_set_apn_properties(const char *context_path, const char *apn,
     g_usleep(500000); /* 500ms */
   }
 
-  /* 3. 设置各属性 */
-  if (apn) {
-    ofono_set_apn_property(context_path, "AccessPointName", apn);
+  /* 3. 设置各属性：聚合失败，继续设置其余项，最后统一返回失败状态 */
+  int failed = 0;
+  if (apn && ofono_set_apn_property(context_path, "AccessPointName", apn) != 0) {
+    printf("[APN] 设置 AccessPointName 失败\n");
+    failed++;
   }
-  if (protocol) {
-    ofono_set_apn_property(context_path, "Protocol", protocol);
+  if (protocol && ofono_set_apn_property(context_path, "Protocol", protocol) != 0) {
+    printf("[APN] 设置 Protocol 失败\n");
+    failed++;
   }
-  if (username) {
-    ofono_set_apn_property(context_path, "Username", username);
+  if (username && ofono_set_apn_property(context_path, "Username", username) != 0) {
+    printf("[APN] 设置 Username 失败\n");
+    failed++;
   }
-  if (password) {
-    ofono_set_apn_property(context_path, "Password", password);
+  /* 密码失败不打印内容，避免泄露 */
+  if (password && ofono_set_apn_property(context_path, "Password", password) != 0) {
+    failed++;
   }
-  if (auth_method) {
-    ofono_set_apn_property(context_path, "AuthenticationMethod", auth_method);
+  if (auth_method &&
+      ofono_set_apn_property(context_path, "AuthenticationMethod", auth_method) != 0) {
+    printf("[APN] 设置 AuthenticationMethod 失败\n");
+    failed++;
   }
 
   /* 4. 如果之前是激活状态，重新激活 */
@@ -1465,7 +1472,7 @@ int ofono_set_apn_properties(const char *context_path, const char *apn,
     }
   }
 
-  return 0;
+  return failed > 0 ? -1 : 0;
 }
 
 /* ==================== NetworkMonitor API ==================== */
