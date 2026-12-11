@@ -52,7 +52,8 @@
     hours: '{n}小时',
     minutes: '{n}分钟',
     next: '下一步',
-    back: '返回'
+    back: '返回',
+    copyFailed: '复制失败'
   },
 
   // 菜单标签
@@ -939,7 +940,11 @@
     loginToContinue: '请输入密码以继续',
     loggingIn: '登录中...',
     forgotPassword: '忘记密码？',
-    passwordMismatch: '两次输入的密码不一致'
+    passwordMismatch: '两次输入的密码不一致',
+    title: '登录',
+    passwordPlaceholder: '请输入密码',
+    defaultPasswordHint: '默认密码：admin',
+    networkError: '网络错误，请重试'
   },
 
   // 小区管理模块
@@ -1304,7 +1309,8 @@
     factoryResetDesc: '清除所有数据和配置，恢复到初始状态',
     factoryResetWarning: '此操作将清除所有数据和配置，包括网络设置、短信记录等，且无法恢复！',
     factoryResetSuccess: '恢复出厂设置成功，页面即将刷新',
-    factoryResetFailed: '恢复出厂设置失败'
+    factoryResetFailed: '恢复出厂设置失败',
+    copyFailed: '复制失败'
   }
 }
 
