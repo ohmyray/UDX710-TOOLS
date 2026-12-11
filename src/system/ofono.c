@@ -716,7 +716,12 @@ int ofono_get_sim_slots(SimSlotInfo *slots, int max_slots) {
   GVariant *child;
   g_variant_iter_init(&iter, array);
 
-  while ((child = g_variant_iter_next_value(&iter)) != NULL && count < max_slots) {
+  while ((child = g_variant_iter_next_value(&iter)) != NULL) {
+    /* 上限判断放循环体内，确保超限时 child 也能被 unref，避免泄漏 */
+    if (count >= max_slots) {
+      g_variant_unref(child);
+      break;
+    }
     const gchar *path = NULL;
     GVariant *props = NULL;
     g_variant_get(child, "(&o@a{sv})", &path, &props);
@@ -1226,8 +1231,12 @@ int ofono_get_all_apn_contexts(ApnContext *contexts, int max_count) {
   GVariant *child;
 
   g_variant_iter_init(&iter, array);
-  while ((child = g_variant_iter_next_value(&iter)) != NULL &&
-         count < max_count) {
+  while ((child = g_variant_iter_next_value(&iter)) != NULL) {
+    /* 上限判断放循环体内，确保超限时 child 也能被 unref，避免泄漏 */
+    if (count >= max_count) {
+      g_variant_unref(child);
+      break;
+    }
     const gchar *path = NULL;
     GVariant *props = NULL;
 

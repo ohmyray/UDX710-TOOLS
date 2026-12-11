@@ -191,6 +191,8 @@ static void *vnstat_reader_thread(void *arg) {
   if (!fp) {
     return NULL;
   }
+  /* fd 已交给 FILE*，由 fclose 负责关闭；避免 stop 侧重复 close */
+  mon->pipefd = -1;
 
   char line[4096];
 

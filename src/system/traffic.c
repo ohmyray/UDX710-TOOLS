@@ -212,9 +212,13 @@ void init_traffic(void) {
     check_and_apply_auto_reset(&config);
 
     if (config.switch_on && !is_flow_control_running) {
-        is_flow_control_running = 1;
-        pthread_create(&flow_control_thread, NULL, flow_control_thread_func, NULL);
-        pthread_detach(flow_control_thread);
+        if (pthread_create(&flow_control_thread, NULL, flow_control_thread_func,
+                           NULL) == 0) {
+            is_flow_control_running = 1;
+            pthread_detach(flow_control_thread);
+        } else {
+            printf("流量控制线程创建失败\n");
+        }
     }
     printf("流量统计已初始化\n");
 }
@@ -335,9 +339,13 @@ void handle_set_traffic_limit(struct mg_connection *c, struct mg_http_message *h
         /* 关闭流量控制时，立即关闭飞行模式恢复网络 */
         set_airplane_mode(0);
     } else if (!is_flow_control_running) {
-        is_flow_control_running = 1;
-        pthread_create(&flow_control_thread, NULL, flow_control_thread_func, NULL);
-        pthread_detach(flow_control_thread);
+        if (pthread_create(&flow_control_thread, NULL, flow_control_thread_func,
+                           NULL) == 0) {
+            is_flow_control_running = 1;
+            pthread_detach(flow_control_thread);
+        } else {
+            printf("流量控制线程创建失败\n");
+        }
     }
 
     JsonBuilder *j = json_new();

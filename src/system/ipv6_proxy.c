@@ -282,7 +282,7 @@ static void proxy_make_tunnel(int rsock, int local_port) {
       if (sent < ret) {
         outbuf = proxy_xrealloc(outbuf, outlen + ret - sent);
         memcpy(outbuf + outlen, buf + sent, ret - sent);
-        outlen = ret - sent;
+        outlen += ret - sent; /* 追加到未发完的缓冲，不能覆盖其长度 */
       }
     }
 
@@ -300,7 +300,7 @@ static void proxy_make_tunnel(int rsock, int local_port) {
       if (sent < ret) {
         inbuf = proxy_xrealloc(inbuf, inlen + ret - sent);
         memcpy(inbuf + inlen, buf + sent, ret - sent);
-        inlen = ret - sent;
+        inlen += ret - sent;
       }
     }
   }
