@@ -135,18 +135,23 @@ Lightweight, efficient, and perfect for resource-constrained embedded devices!
 │   │   └── handlers.c      # API implementations
 │   └── system/             # System modules
 │       ├── sysinfo.c       # System information
-│       ├── wifi.c          # WiFi control
 │       ├── sms.c           # SMS management
 │       ├── traffic.c       # Traffic statistics
-│       ├── modem.c         # Modem control
+│       ├── modem.c         # Modem / SIM control
 │       ├── ofono.c         # oFono D-Bus integration
-│       ├── led.c           # LED control
+│       ├── apn.c           # APN configuration
+│       ├── advanced.c      # Band / cell locking
+│       ├── auth.c          # Token authentication
+│       ├── security.c      # Security questions / factory reset
+│       ├── database.c      # SQLite storage
 │       ├── charge.c        # Battery management
 │       ├── airplane.c      # Airplane mode
 │       ├── usb_mode.c      # USB mode switch
+│       ├── netif.c         # Network interface monitoring
+│       ├── ipv6_proxy.c    # IPv6 webhook proxy
+│       ├── rathole.c       # Rathole tunnel
 │       ├── plugin.c        # Plugin system
 │       ├── update.c        # OTA updates
-│       ├── factory_reset.c # Factory reset
 │       └── ...
 └── web/                    # Frontend (Vue 3)
     ├── src/
@@ -168,7 +173,7 @@ Lightweight, efficient, and perfect for resource-constrained embedded devices!
 - Target: Linux aarch64 (embedded device)
 
 ### Frontend
-- Node.js 18+
+- Node.js ^20.19.0 || >=22.12.0 (required by Vite 8)
 - npm or yarn
 
 ## Build Instructions
@@ -197,16 +202,18 @@ The backend uses cross-compilation targeting aarch64-linux-gnu. Ensure your tool
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/sysinfo` | GET | System information |
-| `/api/wifi/config` | GET/POST | WiFi configuration |
-| `/api/wifi/clients` | GET | Connected clients |
+| `/api/info` | GET | System information (auth required) |
+| `/api/wifi/config` | GET/POST | WiFi configuration (SZ50 only) |
+| `/api/wifi/clients` | GET | Connected clients (SZ50 only) |
 | `/api/sms/list` | GET | SMS messages |
 | `/api/sms/send` | POST | Send SMS |
 | `/api/traffic/stats` | GET | Traffic statistics |
 | `/api/traffic/limit` | POST | Set traffic limit |
 | `/api/modem/info` | GET | Modem information |
-| `/api/band/current` | GET | Current band info |
-| `/api/led/status` | GET/POST | LED control |
+| `/api/current_band` | GET | Current band info |
+| `/api/device/capabilities` | GET | Device capabilities (ATI/band/PIN, cached) |
+| `/api/sim/slots` | GET | Real SIM slot enumeration (oFono) |
+| `/api/led/status` | GET/POST | LED control (SZ50 only) |
 | `/api/airplane` | GET/POST | Airplane mode |
 | `/api/usb/mode` | GET/POST | USB mode switch (CDC-ECM/CDC-NCM/RNDIS) |
 | `/api/apn` | GET/POST | APN configuration management |
@@ -223,8 +230,8 @@ The backend uses cross-compilation targeting aarch64-linux-gnu. Ensure your tool
 | `/api/rathole/logs` | GET | Rathole logs |
 | `/api/update/check` | GET | Check for updates |
 | `/api/update/install` | POST | Install update |
-| `/api/factory-reset` | POST | Factory reset |
-| `/api/reboot` | POST | Reboot device |
+| `/api/security/factory-reset` | POST | Factory reset |
+| `/api/device_control` | POST | Reboot/poweroff device (auth required) |
 
 ## Dependencies
 

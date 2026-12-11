@@ -154,18 +154,23 @@
 │   │   └── handlers.c      # API实现
 │   └── system/             # 系统模块
 │       ├── sysinfo.c       # 系统信息
-│       ├── wifi.c          # WiFi控制
 │       ├── sms.c           # 短信管理
 │       ├── traffic.c       # 流量统计
-│       ├── modem.c         # Modem控制
+│       ├── modem.c         # Modem / SIM控制
 │       ├── ofono.c         # oFono D-Bus集成
-│       ├── led.c           # LED控制
+│       ├── apn.c           # APN配置
+│       ├── advanced.c      # 频段/小区锁定
+│       ├── auth.c          # Token鉴权
+│       ├── security.c      # 密保/恢复出厂
+│       ├── database.c      # SQLite存储
 │       ├── charge.c        # 电池管理
 │       ├── airplane.c      # 飞行模式
 │       ├── usb_mode.c      # USB模式切换
+│       ├── netif.c         # 网络接口监控
+│       ├── ipv6_proxy.c    # IPv6 Webhook代理
+│       ├── rathole.c       # Rathole内网穿透
 │       ├── plugin.c        # 插件系统
 │       ├── update.c        # OTA更新
-│       ├── factory_reset.c # 恢复出厂
 │       └── ...
 └── web/                    # 前端 (Vue 3)
     ├── src/
@@ -187,7 +192,7 @@
 - 目标平台：Linux aarch64（嵌入式设备）
 
 ### 前端
-- Node.js 18+
+- Node.js ^20.19.0 或 >=22.12.0（Vite 8 要求）
 - npm 或 yarn
 
 ## 编译说明
@@ -216,18 +221,18 @@ make
 
 | 接口 | 方法 | 描述 |
 |------|------|------|
-| `/api/sysinfo` | GET | 系统信息 |
-| `/api/wifi/config` | GET/POST | WiFi配置 |
-| `/api/wifi/clients` | GET | 已连接客户端 |
+| `/api/info` | GET | 系统信息（需鉴权） |
+| `/api/wifi/config` | GET/POST | WiFi配置（仅 SZ50） |
+| `/api/wifi/clients` | GET | 已连接客户端（仅 SZ50） |
 | `/api/sms/list` | GET | 短信列表 |
 | `/api/sms/send` | POST | 发送短信 |
 | `/api/traffic/stats` | GET | 流量统计 |
 | `/api/traffic/limit` | POST | 设置流量限制 |
 | `/api/modem/info` | GET | Modem信息 |
-| `/api/band/current` | GET | 当前频段信息 |
+| `/api/current_band` | GET | 当前频段信息 |
 | `/api/device/capabilities` | GET | 设备能力探测（ATI / SPLBAND / CPIN，带缓存；`?refresh=1` 强制刷新） |
 | `/api/sim/slots` | GET | 真实 SIM 卡槽枚举（基于 oFono，返回插卡/ICCID/IMSI/PIN 状态） |
-| `/api/led/status` | GET/POST | LED控制 |
+| `/api/led/status` | GET/POST | LED控制（仅 SZ50） |
 | `/api/airplane` | GET/POST | 飞行模式 |
 | `/api/usb/mode` | GET/POST | USB模式切换 (CDC-ECM/CDC-NCM/RNDIS) |
 | `/api/apn` | GET/POST | APN配置管理 |
@@ -244,8 +249,8 @@ make
 | `/api/rathole/logs` | GET | Rathole日志 |
 | `/api/update/check` | GET | 检查更新 |
 | `/api/update/install` | POST | 安装更新 |
-| `/api/factory-reset` | POST | 恢复出厂设置 |
-| `/api/reboot` | POST | 重启设备 |
+| `/api/security/factory-reset` | POST | 恢复出厂设置 |
+| `/api/device_control` | POST | 重启/关机设备（需鉴权） |
 
 ## 依赖库
 

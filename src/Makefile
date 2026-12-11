@@ -19,16 +19,7 @@ LIBS = -lgio-2.0 -lgobject-2.0 -lglib-2.0 -lgmodule-2.0 -lpthread
 BUILD_DIR = build
 TARGET = $(BUILD_DIR)/ofono-server
 
-# 源文件分类
-MAIN_SRCS = main.c mongoose.c packed_fs.c
-HANDLER_SRCS = handlers/http_server.c handlers/handlers.c
-SYSTEM_SRCS = system/sysinfo.c system/modem.c system/airplane.c system/ofono.c \
-              system/exec_utils.c system/advanced.c \
-              system/traffic.c system/reboot.c system/charge.c system/sms.c system/update.c \
-              system/usb_mode.c system/plugin.c system/plugin_storage.c \
-              system/sha256.c system/auth.c system/database.c system/apn.c system/json_builder.c \
-              system/netif.c system/rathole.c system/phone_case.c system/ipv6_proxy.c system/security.c
-SRCS = $(MAIN_SRCS) $(HANDLER_SRCS) $(SYSTEM_SRCS)
+# 目标文件清单（新增源文件时需在此追加）
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/mongoose.o $(BUILD_DIR)/packed_fs.o \
        $(BUILD_DIR)/http_server.o $(BUILD_DIR)/handlers.o \
        $(BUILD_DIR)/sysinfo.o $(BUILD_DIR)/modem.o $(BUILD_DIR)/airplane.o \
