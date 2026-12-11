@@ -550,11 +550,12 @@ void http_server_run(void) {
       g_main_context_iteration(context, FALSE);
     }
 
-    /* 处理mongoose事件 - 减少超时时间以更快响应D-Bus信号 */
-    mg_mgr_poll(&g_mgr, 10); /* 10ms超时 */
+    /* 20ms：项目无 WebSocket/SSE/mg_timer，HTTP 有事件立即返回；
+       10ms 改 20ms 把空转从 100 次/秒降到 50 次，D-Bus 信号延迟仍 ≤20ms */
+    mg_mgr_poll(&g_mgr, 20);
 
     /* 每30秒执行一次短信模块维护（检查D-Bus连接） */
-    if (++maintenance_counter >= 3000) { /* 3000 * 10ms = 30秒 */
+    if (++maintenance_counter >= 1500) { /* 1500 * 20ms = 30秒 */
       maintenance_counter = 0;
       sms_maintenance();
     }

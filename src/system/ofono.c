@@ -1899,6 +1899,14 @@ static gboolean delayed_restore_data(gpointer user_data) {
   return G_SOURCE_REMOVE; /* 只执行一次 */
 }
 
+/* 统一调度延迟恢复：多个信号连续触发时只保留最后一个 timer，避免重复激活 PDP */
+static void schedule_delayed_restore(guint delay_ms) {
+  if (g_restore_timeout_id > 0) {
+    g_source_remove(g_restore_timeout_id);
+  }
+  g_restore_timeout_id = g_timeout_add(delay_ms, delayed_restore_data, NULL);
+}
+
 /**
  * ConnectionContext PropertyChanged 信号回调
  * 监听 Active 属性变化，断开时尝试重连
@@ -1935,16 +1943,9 @@ static void on_context_property_changed(
            active ? "true" : "false");
 
     if (!active) {
-      /* 数据连接断开，使用 g_timeout_add 延迟恢复（非阻塞） */
+      /* 数据连接断开，延迟恢复（与网络注册信号共用 timer 去重） */
       printf("[DataMonitor] 数据连接断开，2秒后尝试恢复...\n");
-
-      /* 取消之前的定时器（如果有） */
-      if (g_restore_timeout_id > 0) {
-        g_source_remove(g_restore_timeout_id);
-      }
-
-      /* 2秒后尝试恢复 */
-      g_restore_timeout_id = g_timeout_add(2000, delayed_restore_data, NULL);
+      schedule_delayed_restore(2000);
     }
   }
 
@@ -1988,13 +1989,10 @@ static void on_network_property_changed(
 
     if (g_strcmp0(status, "registered") == 0 ||
         g_strcmp0(status, "roaming") == 0) {
-      /* 网络注册成功，立即检查数据连接 */
-      printf("[DataMonitor] 网络已注册，检查数据连接...\n");
-
-      char result[256];
-      if (ofono_check_and_restore_data(result, sizeof(result)) >= 0) {
-        printf("[DataMonitor] 检查结果: %s\n", result);
-      }
+      /* 网络注册成功：延迟检查，与 Active 断开信号共用 timer 去重，
+         避免两个信号连续触发时重复 SetProperty Active */
+      printf("[DataMonitor] 网络已注册，2秒后检查数据连接...\n");
+      schedule_delayed_restore(2000);
     }
   }
 
@@ -2063,14 +2061,10 @@ static void on_manager_property_changed(
     printf("[DataMonitor] NetworkRegistration 信号重新订阅 ID: %u (路径: %s)\n",
            g_network_signal_id, new_datacard);
 
-    /* 等待一小段时间让 oFono 内部状态同步 */
-    usleep(300000); /* 300ms */
-
-    /* 立即检查数据连接状态 */
-    char result[256];
-    if (ofono_check_and_restore_data(result, sizeof(result)) >= 0) {
-      printf("[DataMonitor] 切卡后检查: %s\n", result);
-    }
+    /* 不再 usleep 阻塞 GLib 主循环；与其他恢复信号共用调度器去重，
+       500ms 后检查数据连接（切卡场景比普通断链更快） */
+    printf("[DataMonitor] 切卡后 500ms 检查数据连接\n");
+    schedule_delayed_restore(500);
   }
 
   g_variant_unref(prop_value);
