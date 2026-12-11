@@ -134,7 +134,7 @@ int init_dbus(void) {
   }
 
   /* 创建 oFono Modem 代理对象 */
-  g_modem_proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE,
+  g_modem_proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES,
                                         NULL, OFONO_SERVICE, modem_path,
                                         OFONO_MODEM_IFACE, NULL, &error);
 
@@ -203,7 +203,7 @@ int execute_at(const char *command, char **result) {
       g_modem_proxy = NULL;
       GError *perr = NULL;
       g_modem_proxy = g_dbus_proxy_new_sync(
-          g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL, OFONO_SERVICE,
+          g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL, OFONO_SERVICE,
           current_path, OFONO_MODEM_IFACE, NULL, &perr);
       if (!g_modem_proxy) {
         printf("[AT] 重建 proxy 失败: %s\n", perr ? perr->message : "unknown");
@@ -308,7 +308,7 @@ int ofono_network_get_mode_sync(const char *modem_path, char *buffer, int size,
     return -1;
   }
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, modem_path, OFONO_RADIO_SETTINGS,
                                 NULL, &error);
 
@@ -445,7 +445,7 @@ int ofono_network_set_mode_sync(const char *modem_path, int mode,
     return -2;
   }
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, modem_path, OFONO_RADIO_SETTINGS,
                                 NULL, &error);
 
@@ -482,7 +482,7 @@ int ofono_modem_set_online(const char *modem_path, int online, int timeout_ms) {
     return -1;
   }
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, modem_path, "org.ofono.Modem",
                                 NULL, &error);
 
@@ -523,7 +523,7 @@ int ofono_modem_get_online(const char *modem_path, int *online, int timeout_ms) 
   }
   *online = 0;
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, modem_path, "org.ofono.Modem",
                                 NULL, &error);
   if (!proxy) {
@@ -589,7 +589,7 @@ int ofono_sim_present(const char *modem_path, int timeout_ms) {
     return -1;
   }
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, modem_path,
                                 "org.ofono.SimManager", NULL, &error);
   if (!proxy) {
@@ -630,7 +630,7 @@ static int read_sim_slot(const char *path, SimSlotInfo *slot) {
   GVariant *var = NULL;
   int ret = -1;
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, path,
                                 "org.ofono.SimManager", NULL, &error);
   if (!proxy) {
@@ -693,7 +693,7 @@ int ofono_get_sim_slots(SimSlotInfo *slots, int max_slots) {
     return -1;
   }
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, "/", "org.ofono.Manager",
                                 NULL, &error);
   if (!proxy) {
@@ -754,7 +754,7 @@ int ofono_network_get_signal_strength(const char *modem_path, int *strength,
     return -1;
   }
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, modem_path,
                                 "org.ofono.NetworkRegistration", NULL, &error);
 
@@ -838,7 +838,7 @@ static int find_internet_context_path(char *path_buf, size_t buf_size) {
   }
 
   /* 创建 ConnectionManager 代理 */
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, get_current_modem_path(),
                                 OFONO_CONNECTION_MANAGER, NULL, &error);
 
@@ -949,7 +949,7 @@ int ofono_get_data_status(int *active) {
     return -1;
   }
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, context_path,
                                 OFONO_CONNECTION_CONTEXT, NULL, &error);
 
@@ -1007,7 +1007,7 @@ int ofono_set_data_status(int active) {
     return -1;
   }
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, context_path,
                                 OFONO_CONNECTION_CONTEXT, NULL, &error);
 
@@ -1063,7 +1063,7 @@ int ofono_get_roaming_status(int *roaming_allowed, int *is_roaming) {
   *is_roaming = 0;
 
   /* 1. 获取 ConnectionManager 的 RoamingAllowed 属性 */
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, get_current_modem_path(),
                                 OFONO_CONNECTION_MANAGER, NULL, &error);
 
@@ -1105,7 +1105,7 @@ int ofono_get_roaming_status(int *roaming_allowed, int *is_roaming) {
   g_object_unref(proxy);
 
   /* 2. 获取 NetworkRegistration 的 Status 属性判断是否漫游中 */
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, get_current_modem_path(),
                                 OFONO_NETWORK_REGISTRATION, NULL, &error);
 
@@ -1157,7 +1157,7 @@ int ofono_set_roaming_allowed(int allowed) {
     return -1;
   }
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, get_current_modem_path(),
                                 OFONO_CONNECTION_MANAGER, NULL, &error);
 
@@ -1198,7 +1198,7 @@ int ofono_get_all_apn_contexts(ApnContext *contexts, int max_count) {
   }
 
   /* 创建 ConnectionManager 代理 */
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, get_current_modem_path(),
                                 OFONO_CONNECTION_MANAGER, NULL, &error);
 
@@ -1334,7 +1334,7 @@ int ofono_set_apn_property(const char *context_path, const char *property,
     return -1;
   }
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, context_path,
                                 OFONO_CONNECTION_CONTEXT, NULL, &error);
 
@@ -1374,7 +1374,7 @@ int ofono_set_apn_properties(const char *context_path, const char *apn,
   }
 
   /* 1. 检查 context 是否激活 */
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, context_path,
                                 OFONO_CONNECTION_CONTEXT, NULL, &error);
 
@@ -1409,7 +1409,7 @@ int ofono_set_apn_properties(const char *context_path, const char *apn,
 
   /* 2. 如果激活中，先关闭 */
   if (was_active) {
-    proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+    proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                   OFONO_SERVICE, context_path,
                                   OFONO_CONNECTION_CONTEXT, NULL, &error);
     if (proxy) {
@@ -1449,7 +1449,7 @@ int ofono_set_apn_properties(const char *context_path, const char *apn,
   /* 4. 如果之前是激活状态，重新激活 */
   if (was_active) {
     g_usleep(500000); /* 500ms */
-    proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+    proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                   OFONO_SERVICE, context_path,
                                   OFONO_CONNECTION_CONTEXT, NULL, &error);
     if (proxy) {
@@ -1485,7 +1485,7 @@ int ofono_get_serving_cell_tech(char *tech, int size) {
   tech[0] = '\0';
 
   /* 创建 NetworkMonitor 代理 */
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, get_current_modem_path(),
                                 OFONO_NETWORK_MONITOR, NULL, &error);
 
@@ -1558,7 +1558,7 @@ int ofono_get_serving_cell_info(char *tech, int tech_size, int *band) {
   *band = 0;
 
   /* 创建 NetworkMonitor 代理 */
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, get_current_modem_path(),
                                 OFONO_NETWORK_MONITOR, NULL, &error);
 
@@ -1645,7 +1645,7 @@ int ofono_get_network_status(char *status, int size) {
 
   status[0] = '\0';
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, get_current_modem_path(),
                                 OFONO_NETWORK_REGISTRATION, NULL, &error);
 
@@ -1730,7 +1730,7 @@ int ofono_check_and_restore_data(char *result, int size) {
   GDBusProxy *proxy = NULL;
   char apn[128] = {0};
 
-  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_NONE, NULL,
+  proxy = g_dbus_proxy_new_sync(g_dbus_conn, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES, NULL,
                                 OFONO_SERVICE, context_path,
                                 OFONO_CONNECTION_CONTEXT, NULL, &error);
 

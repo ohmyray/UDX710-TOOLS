@@ -8,6 +8,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <time.h>
+#include <dirent.h>
 #include <sys/utsname.h>
 #include <glib.h>
 #include "sysinfo.h"
@@ -121,15 +122,26 @@ int get_signal_strength(char *strength, size_t size) {
 }
 
 double get_thermal_temp(void) {
-    char output[64];
-    if (run_command(output, sizeof(output), "sh", "-c",
-        "cat /sys/class/thermal/thermal_zone*/temp | awk '{sum+=$1} END {printf \"%.2f\", sum/NR/1000}'",
-        NULL) != 0) {
-        return -1;
+    /* 直接读 sysfs，省掉 sh -c + cat + awk 两次 fork */
+    DIR *dir = opendir("/sys/class/thermal");
+    if (!dir) return -1;
+
+    double sum = 0;
+    int count = 0;
+    struct dirent *ent;
+    while ((ent = readdir(dir)) != NULL) {
+        if (strncmp(ent->d_name, "thermal_zone", 12) != 0) continue;
+        char path[128];
+        snprintf(path, sizeof(path), "/sys/class/thermal/%s/temp", ent->d_name);
+        char buf[32];
+        if (read_file(path, buf, sizeof(buf)) != 0) continue;
+        long millideg = strtol(buf, NULL, 10);
+        if (millideg == 0 && buf[0] != '0') continue;
+        sum += millideg / 1000.0;
+        count++;
     }
-    double temp;
-    if (sscanf(output, "%lf", &temp) == 1) return temp;
-    return -1;
+    closedir(dir);
+    return count > 0 ? sum / count : -1;
 }
 
 

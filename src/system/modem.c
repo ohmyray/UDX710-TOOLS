@@ -12,6 +12,9 @@
 #include "sysinfo.h"
 #include "ofono.h"
 
+/* 切卡涉及 modem 上下线与注册，比普通查询慢，单独放宽超时 */
+#define SWITCH_TIMEOUT_MS 15000
+
 /* 有效的网络模式 */
 static const char *valid_modes[] = {"lte_only", "nr_5g_only", "nr_5g_lte_auto", "nsa_only", NULL};
 static const char *valid_slots[] = {"slot1", "slot2", NULL};
@@ -106,7 +109,7 @@ int switch_slot(const char *slot) {
     }
 
     /* 目标卡槽无卡时先返回，别把当前唯一的连接关掉 */
-    if (ofono_sim_present(target_ril, OFONO_TIMEOUT_MS) != 1) {
+    if (ofono_sim_present(target_ril, SWITCH_TIMEOUT_MS) != 1) {
         printf("[Modem] %s 无可用 SIM，拒绝切换到 %s\n", target_ril, slot);
         return -2;
     }
@@ -115,18 +118,18 @@ int switch_slot(const char *slot) {
 
     /* 步骤1: 把当前卡槽设置为 LTE only (mode=5) */
     if (ofono_network_set_mode_sync(other_ril, MODE_LTE_ONLY,
-                                    OFONO_TIMEOUT_MS) != 0) {
+                                    SWITCH_TIMEOUT_MS) != 0) {
         printf("[Modem] 警告: %s 设为 LTE-only 失败，继续切换\n", other_ril);
     }
     usleep(500 * 1000);  /* 500ms */
 
     /* 步骤2: 设置当前 ril 在线状态为 0 (关闭) */
-    if (ofono_modem_set_online(other_ril, 0, OFONO_TIMEOUT_MS) != 0) {
+    if (ofono_modem_set_online(other_ril, 0, SWITCH_TIMEOUT_MS) != 0) {
         printf("[Modem] 警告: %s 下线失败，继续切换\n", other_ril);
     }
 
     /* 步骤3: 设置目标 ril 在线状态为 1 (开启) */
-    if (ofono_modem_set_online(target_ril, 1, OFONO_TIMEOUT_MS) != 0) {
+    if (ofono_modem_set_online(target_ril, 1, SWITCH_TIMEOUT_MS) != 0) {
         goto rollback;
     }
     target_online = 1;
@@ -142,7 +145,7 @@ int switch_slot(const char *slot) {
     /* 步骤5: 把目标卡槽设置为 auto 模式 (mode=9)；失败则回滚，
        否则会停留在 LTE-only，表现为"切卡成功但没 5G" */
     if (ofono_network_set_mode_sync(target_ril, MODE_NR_5G_LTE_AUTO,
-                                    OFONO_TIMEOUT_MS) != 0) {
+                                    SWITCH_TIMEOUT_MS) != 0) {
         printf("[Modem] %s 设为 auto 模式失败，回滚\n", target_ril);
         goto rollback;
     }
@@ -159,11 +162,11 @@ rollback:
     if (rc != 0) {
         printf("[Modem] 切换到 %s 失败，回滚到原卡槽\n", slot);
         if (target_online) {
-            ofono_modem_set_online(target_ril, 0, OFONO_TIMEOUT_MS);
+            ofono_modem_set_online(target_ril, 0, SWITCH_TIMEOUT_MS);
         }
         /* orig_datacard 为空时用原卡槽路径兜底，避免回滚后停在新卡 */
         ofono_set_datacard(orig_datacard ? orig_datacard : other_ril);
-        ofono_modem_set_online(other_ril, 1, OFONO_TIMEOUT_MS);
+        ofono_modem_set_online(other_ril, 1, SWITCH_TIMEOUT_MS);
     }
 
     if (orig_datacard) {

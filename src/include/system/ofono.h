@@ -15,7 +15,9 @@ extern "C" {
 /* ofono D-Bus 常量 */
 #define OFONO_SERVICE           "org.ofono"
 #define OFONO_RADIO_SETTINGS    "org.ofono.RadioSettings"
-#define OFONO_TIMEOUT_MS        30000
+/* 单线程 HTTP 主循环：同步 D-Bus 超时过长会冻结所有请求。
+ * 8s 与 AT 命令超时一致；切卡/APN 激活等复杂路径如需更长应单独传参。 */
+#define OFONO_TIMEOUT_MS        8000
 
 /**
  * 初始化 D-Bus 连接
