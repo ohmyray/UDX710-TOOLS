@@ -1630,13 +1630,6 @@ int ofono_get_serving_cell_info(char *tech, int tech_size, int *band) {
   return ret;
 }
 
-/* ==================== 数据连接 Watchdog 实现 ==================== */
-
-static pthread_t g_watchdog_thread = 0;
-static volatile int g_watchdog_running = 0;
-static int g_watchdog_interval = 10; /* 默认10秒 */
-static char g_last_watchdog_status[256] = {0};
-
 /**
  * 获取网络注册状态
  */
@@ -1803,78 +1796,6 @@ int ofono_check_and_restore_data(char *result, int size) {
     return -1;
   }
 }
-
-/**
- * Watchdog 线程函数
- */
-static void *data_watchdog_thread(void *arg) {
-  (void)arg;
-  char status[256];
-
-  printf("[Watchdog] 数据连接监控线程已启动 (间隔: %d秒)\n",
-         g_watchdog_interval);
-
-  while (g_watchdog_running) {
-    /* 检查并恢复数据连接 */
-    if (ofono_check_and_restore_data(status, sizeof(status)) >= 0) {
-      /* 只在状态变化时打印日志 */
-      if (strcmp(status, g_last_watchdog_status) != 0) {
-        printf("[Watchdog] %s\n", status);
-        strncpy(g_last_watchdog_status, status,
-                sizeof(g_last_watchdog_status) - 1);
-      }
-    }
-
-    /* 等待下一次检查 */
-    for (int i = 0; i < g_watchdog_interval && g_watchdog_running; i++) {
-      sleep(1);
-    }
-  }
-
-  printf("[Watchdog] 数据连接监控线程已停止\n");
-  return NULL;
-}
-
-/**
- * 启动数据连接 Watchdog 线程
- */
-int ofono_start_data_watchdog(int interval_secs) {
-  if (g_watchdog_running) {
-    printf("[Watchdog] 已在运行中\n");
-    return 0;
-  }
-
-  g_watchdog_interval = (interval_secs > 0) ? interval_secs : 10;
-  g_watchdog_running = 1;
-  g_last_watchdog_status[0] = '\0';
-
-  if (pthread_create(&g_watchdog_thread, NULL, data_watchdog_thread, NULL) !=
-      0) {
-    g_watchdog_running = 0;
-    printf("[Watchdog] 创建线程失败\n");
-    return -1;
-  }
-
-  pthread_detach(g_watchdog_thread);
-  return 0;
-}
-
-/**
- * 停止数据连接 Watchdog 线程
- */
-void ofono_stop_data_watchdog(void) {
-  if (!g_watchdog_running) {
-    return;
-  }
-
-  g_watchdog_running = 0;
-  /* 线程会在下一次循环时自动退出 */
-}
-
-/**
- * 检查 Watchdog 是否运行中
- */
-int ofono_is_watchdog_running(void) { return g_watchdog_running ? 1 : 0; }
 
 /* ==================== 数据连接监听实现 (DBus 信号驱动) ==================== */
 

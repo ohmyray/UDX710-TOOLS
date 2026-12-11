@@ -194,11 +194,15 @@ int auth_verify_token(const char *token)
     }
     
     now = (long long)time(NULL);
-    
+
+    /* token 来自 HTTP 原文，必须转义后再拼 SQL，否则可注入绕过鉴权 */
+    char escaped[256];
+    db_escape_string(token, escaped, sizeof(escaped));
+
     /* 查询Token是否存在且未过期 */
     snprintf(sql, sizeof(sql),
         "SELECT COUNT(*) FROM auth_tokens WHERE token='%s' AND expire_time > %lld;",
-        token, now);
+        escaped, now);
     
     count = db_query_int(sql, 0);
     
@@ -256,9 +260,11 @@ int auth_logout(const char *token)
         return -1;
     }
     
-    /* 只删除指定Token，不影响其他设备 */
+    /* 只删除指定Token，不影响其他设备；token 来自 HTTP 原文需转义 */
+    char escaped[256];
+    db_escape_string(token, escaped, sizeof(escaped));
     snprintf(sql, sizeof(sql),
-        "DELETE FROM auth_tokens WHERE token='%s';", token);
+        "DELETE FROM auth_tokens WHERE token='%s';", escaped);
     
     if (db_execute_safe(sql) != 0) {
         return -1;

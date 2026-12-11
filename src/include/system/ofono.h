@@ -262,26 +262,6 @@ int ofono_get_network_status(char *status, int size);
  */
 int ofono_check_and_restore_data(char *result, int size);
 
-/**
- * 启动数据连接 Watchdog 线程
- * 后台定时检查数据连接状态，断开时自动重连
- * @param interval_secs 检查间隔（秒），默认10秒
- * @return 成功返回0，失败返回-1
- */
-int ofono_start_data_watchdog(int interval_secs);
-
-/**
- * 停止数据连接 Watchdog 线程
- */
-void ofono_stop_data_watchdog(void);
-
-/**
- * 检查 Watchdog 是否运行中
- * @return 运行中返回1，否则返回0
- * @deprecated 请使用 ofono_is_data_monitor_running()
- */
-int ofono_is_watchdog_running(void);
-
 /* ==================== 数据连接监听 API (DBus 信号驱动) ==================== */
 
 /**
