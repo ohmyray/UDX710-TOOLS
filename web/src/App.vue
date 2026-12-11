@@ -309,13 +309,21 @@ const groupedMenus = menuGroups.map(group => ({
 const bottomMenus = ['monitor', 'network', 'traffic', 'plugins', 'settings'].map(id => menuMap[id])
 
 // 获取系统信息
-async function fetchSystemInfo() {
+async function fetchSystemInfo(showLoading = false) {
   if (!isAuthenticated.value) return
-  loading.value = true
+  if (showLoading) loading.value = true
   try {
     const token = localStorage.getItem('auth_token')
     const headers = token ? { 'Authorization': `Bearer ${token}` } : {}
-    const response = await fetch('/api/info', { headers })
+    // 30s 超时，防止设备无响应时轮询永久 pending
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 30000)
+    let response
+    try {
+      response = await fetch('/api/info', { headers, signal: controller.signal })
+    } finally {
+      clearTimeout(timeoutId)
+    }
     if (!response.ok) {
       if (response.status === 401) {
         // Token失效，触发重新登录
@@ -328,9 +336,9 @@ async function fetchSystemInfo() {
     systemInfo.value = await response.json()
     lastUpdate.value = new Date().toLocaleTimeString()
   } catch (error) {
-    console.error('获取系统信息错误:', error)
+    /* 自动轮询失败静默，手动刷新失败仍由 loading 状态结束体现 */
   } finally {
-    loading.value = false
+    if (showLoading) loading.value = false
   }
 }
 
@@ -499,7 +507,7 @@ onUnmounted(() => {
       <div class="ui-sidebar-foot">
         <a
           class="ui-nav-item"
-          href="https://github.com/LeoChen-CoreMind/UDX710-TOOLS"
+          href="https://github.com/ohmyray/UDX710-TOOLS"
           target="_blank"
           :title="t('header.openSource')"
         >
@@ -540,7 +548,7 @@ onUnmounted(() => {
           >
             <font-awesome-icon :icon="isDark ? 'sun' : 'moon'" />
           </button>
-          <button class="ui-icon-btn" title="刷新" :disabled="loading" @click="fetchSystemInfo">
+          <button class="ui-icon-btn" title="刷新" :disabled="loading" @click="fetchSystemInfo(true)">
             <font-awesome-icon icon="sync-alt" :spin="loading" />
           </button>
           <div class="ui-update-time">

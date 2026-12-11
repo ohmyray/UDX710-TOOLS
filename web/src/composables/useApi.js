@@ -63,10 +63,29 @@ async function request(url, options = {}) {
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const response = await fetch(`${BASE_URL}${url}`, {
-    headers,
-    ...options
-  })
+  // 默认 30s 超时，防止设备无响应时轮询永久 pending；
+  // 调用方自带 signal 时不接管，避免打断上传/AT 长请求。
+  const controller = new AbortController()
+  const timeoutId = options.signal
+    ? null
+    : setTimeout(() => controller.abort(), 30000)
+  const signal = options.signal || controller.signal
+
+  let response
+  try {
+    response = await fetch(`${BASE_URL}${url}`, {
+      headers,
+      ...options,
+      signal
+    })
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error('请求超时，请检查设备连接')
+    }
+    throw err
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId)
+  }
 
   // 处理401未授权响应
   if (response.status === 401) {
@@ -84,10 +103,8 @@ async function request(url, options = {}) {
 
 // ==================== 系统信息API ====================
 
-// 获取系统信息
-export async function fetchSystemInfo() {
-  return request('/api/info')
-}
+/* /api/info 返回扁平结构（非 {Code,Data} 包裹），由 App.vue 直接 fetch 使用。
+   这里不再提供同名封装，避免误用 request() 后读到 undefined 的 Code。 */
 
 // 设备能力探测（ATI / SPLBAND / CPIN），后端带 1 小时缓存
 export async function getDeviceCapabilities(refresh = false) {

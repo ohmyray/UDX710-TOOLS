@@ -159,7 +159,9 @@ async function startUpdate() {
     } else {
       addLog(t('update.downloadingPackage'))
       const downloadRes = await api.post('/api/update/download', { url: updateUrl.value })
-      if (downloadRes.error) throw new Error(downloadRes.error)
+      if (!downloadRes.ok) {
+        throw new Error(downloadRes.data?.error || t('update.updateFailed'))
+      }
       uploadProgress.value = 100
       addLog(t('update.downloadComplete'))
     }
@@ -175,7 +177,9 @@ async function startUpdate() {
     installProgress.value = 30
     
     const extractRes = await api.post('/api/update/extract')
-    if (extractRes.error) throw new Error(extractRes.error)
+    if (!extractRes.ok) {
+      throw new Error(extractRes.data?.error || t('update.installFailed'))
+    }
     addLog(t('update.extractComplete'))
     installProgress.value = 50
     
@@ -185,11 +189,15 @@ async function startUpdate() {
     installProgress.value = 70
     
     const installRes = await api.post('/api/update/install')
-    if (installRes.error) throw new Error(installRes.error)
-    
+    if (!installRes.ok) {
+      throw new Error(installRes.data?.error || t('update.installFailed'))
+    }
+
     installProgress.value = 100
     addLog('✓ ' + t('update.installComplete'))
-    if (installRes.output) addLog(t('update.output') + ': ' + installRes.output)
+    if (installRes.data?.output) {
+      addLog(t('update.output') + ': ' + installRes.data.output)
+    }
     addLog(t('update.deviceRebooting'))
     
     success(t('update.updateSuccess'))

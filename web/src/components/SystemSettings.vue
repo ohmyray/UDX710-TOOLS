@@ -132,7 +132,7 @@ async function fetchSystemTime() {
       currentTime.value = data.Data.datetime
     }
   } catch (err) {
-    console.error('获取系统时间失败:', err)
+    /* 轮询失败静默，避免每 5 秒刷一条 console.error */
   }
 }
 
@@ -321,14 +321,14 @@ async function saveRebootConfig() {
   }
 }
 
-// 每秒更新系统时间（从API获取）
+// 每 5 秒校准系统时间（嵌入式后端无需每秒轮询）
 let timeInterval = null
 
 onMounted(() => {
   fetchRebootConfig()
   fetchSystemTime()
   fetchPhoneCaseStatus()
-  timeInterval = setInterval(fetchSystemTime, 1000)
+  timeInterval = setInterval(fetchSystemTime, 5000)
 })
 
 onUnmounted(() => {

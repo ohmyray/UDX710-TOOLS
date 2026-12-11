@@ -56,8 +56,8 @@ function stateClass(stat) {
   return 'ok'
 }
 
-async function loadProcesses() {
-  loading.value = true
+async function loadProcesses(showLoading = false) {
+  if (showLoading) loading.value = true
   error.value = ''
   try {
     const res = await getProcessList()
@@ -67,7 +67,7 @@ async function loadProcesses() {
   } catch (e) {
     error.value = e.message || '读取进程信息失败'
   } finally {
-    loading.value = false
+    if (showLoading) loading.value = false
   }
 }
 
@@ -105,8 +105,8 @@ const stats = computed(() => ({
 }))
 
 onMounted(() => {
-  loadProcesses()
-  refreshTimer = setInterval(loadProcesses, 10000)
+  loadProcesses(true)
+  refreshTimer = setInterval(() => loadProcesses(false), 10000)
 })
 
 onUnmounted(() => {

@@ -104,7 +104,7 @@ function getSignalLevel(rsrp) {
 
 onMounted(() => {
   fetchCells()
-  updateInterval.value = setInterval(fetchCells, 5000)
+  updateInterval.value = setInterval(fetchCells, 10000)
 })
 
 onUnmounted(() => {

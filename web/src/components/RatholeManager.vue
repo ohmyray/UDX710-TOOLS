@@ -10,6 +10,7 @@ const { confirm } = useConfirm()
 const loading = ref(false)
 const saving = ref(false)
 const config = ref({ server_addr: '', auto_start: 0, enabled: 0 })
+const autostartSaving = ref(false)
 const services = ref([])
 const status = ref({ running: 0, pid: -1, service_count: 0 })
 const logs = ref('')
@@ -133,6 +134,8 @@ async function saveConfig() {
 
 // 切换开机自启动
 async function toggleAutoStart() {
+  if (autostartSaving.value) return
+  autostartSaving.value = true
   try {
     const res = await fetch('/api/rathole/autostart', {
       method: 'POST',
@@ -148,6 +151,8 @@ async function toggleAutoStart() {
     error(e.message)
     // 恢复原值
     config.value.auto_start = config.value.auto_start ? 0 : 1
+  } finally {
+    autostartSaving.value = false
   }
 }
 
@@ -577,7 +582,7 @@ onUnmounted(() => {
               </div>
             </div>
             <label class="relative cursor-pointer">
-              <input type="checkbox" v-model="config.auto_start" :true-value="1" :false-value="0" @change="toggleAutoStart" class="sr-only peer">
+              <input type="checkbox" v-model="config.auto_start" :true-value="1" :false-value="0" @change="toggleAutoStart" :disabled="autostartSaving" class="sr-only peer">
               <div class="w-12 h-6 bg-slate-300 dark:bg-white/20 rounded-full peer peer-checked:bg-green-500 transition-all"></div>
               <div class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform peer-checked:translate-x-6"></div>
             </label>

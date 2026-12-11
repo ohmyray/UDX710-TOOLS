@@ -125,7 +125,8 @@ async function toggleMonitor(iface) {
   }
 }
 
-// 刷新监听中的接口数据
+// 刷新监听中的接口数据；连续失败 3 次才重建列表，避免单次抖动导致界面闪烁
+let consecutiveFailures = 0
 async function refreshMonitoringStats() {
   let hasError = false
   for (const iface of interfaces.value) {
@@ -137,7 +138,9 @@ async function refreshMonitoringStats() {
       }
     }
   }
-  if (hasError) {
+  consecutiveFailures = hasError ? consecutiveFailures + 1 : 0
+  if (consecutiveFailures >= 3) {
+    consecutiveFailures = 0
     await fetchInterfaces()
   }
 }

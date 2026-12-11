@@ -42,6 +42,7 @@ const showScriptModal = ref(false)
 const scripts = ref([])
 const scriptsLoading = ref(false)
 const editingScript = ref(null)
+const saving = ref(false)
 const newScriptName = ref('')
 const newScriptContent = ref('')
 const showNewScriptForm = ref(false)
@@ -129,6 +130,8 @@ async function savePluginEdit() {
     error(t('plugins.contentEmpty'))
     return
   }
+  if (saving.value) return
+  saving.value = true
   try {
     // 先删除旧插件，再上传新内容
     await deletePlugin(editingPlugin.value.filename)
@@ -145,6 +148,8 @@ async function savePluginEdit() {
     }
   } catch (e) {
     error(t('plugins.saveFailed') + ': ' + e.message)
+  } finally {
+    saving.value = false
   }
 }
 
@@ -251,7 +256,8 @@ function editScript(script) {
 
 // 保存脚本编辑
 async function saveScriptEdit() {
-  if (!editingScript.value) return
+  if (!editingScript.value || saving.value) return
+  saving.value = true
   try {
     const res = await updateScript(editingScript.value.name, editingScript.value.content)
     if (res.Code === 0) {
@@ -263,6 +269,8 @@ async function saveScriptEdit() {
     }
   } catch (e) {
     error(t('plugins.saveFailed') + ': ' + e.message)
+  } finally {
+    saving.value = false
   }
 }
 
@@ -289,6 +297,8 @@ async function handleUploadScript() {
     error(t('plugins.scriptNameContentEmpty'))
     return
   }
+  if (saving.value) return
+  saving.value = true
   try {
     const name = newScriptName.value.trim().endsWith('.sh') ? newScriptName.value.trim() : newScriptName.value.trim() + '.sh'
     const res = await uploadScript(name, newScriptContent.value)
@@ -303,6 +313,8 @@ async function handleUploadScript() {
     }
   } catch (e) {
     error(t('plugins.uploadFailed') + ': ' + e.message)
+  } finally {
+    saving.value = false
   }
 }
 
@@ -1102,7 +1114,7 @@ onMounted(() => {
             </div>
             <div class="p-4 border-t border-slate-200 dark:border-white/10 flex justify-end space-x-3 flex-shrink-0">
               <button @click="showEditPluginModal = false" class="px-4 py-2 bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-white/80 rounded-xl text-sm font-medium transition-all">{{ $t('common.cancel') }}</button>
-              <button @click="savePluginEdit" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-medium transition-all flex items-center">
+              <button @click="savePluginEdit" :disabled="saving" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-medium transition-all flex items-center disabled:opacity-50 disabled:cursor-not-allowed">
                 <font-awesome-icon icon="save" class="mr-2" />
                 {{ $t('common.save') }}
               </button>
@@ -1161,7 +1173,7 @@ onMounted(() => {
                 <div class="flex items-start gap-3">
                   <input v-model="newScriptName" type="text" :placeholder="$t('plugins.scriptNamePlaceholder')"
                     class="flex-1 px-3 py-2 bg-white dark:bg-white/10 border border-slate-200 dark:border-white/20 rounded-lg text-sm text-slate-900 dark:text-white placeholder-slate-400">
-                  <button @click="handleUploadScript" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-sm font-medium">{{ $t('common.save') }}</button>
+                  <button @click="handleUploadScript" :disabled="saving" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed">{{ $t('common.save') }}</button>
                   <button @click="showNewScriptForm = false" class="px-3 py-2 bg-slate-200 dark:bg-white/10 rounded-lg text-sm">{{ $t('common.cancel') }}</button>
                 </div>
                 <textarea v-model="newScriptContent" rows="4" placeholder="#!/bin/bash&#10;echo 'Hello World'"
@@ -1181,7 +1193,7 @@ onMounted(() => {
                 <div class="flex items-center justify-between mb-3">
                   <span class="text-sm font-medium text-blue-700 dark:text-blue-300">{{ editingScript.name }}</span>
                   <div class="flex items-center space-x-2">
-                    <button @click="saveScriptEdit" class="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-xs font-medium">{{ $t('common.save') }}</button>
+                    <button @click="saveScriptEdit" :disabled="saving" class="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed">{{ $t('common.save') }}</button>
                     <button @click="editingScript = null" class="px-3 py-1 bg-slate-200 dark:bg-white/10 rounded-lg text-xs">{{ $t('common.cancel') }}</button>
                   </div>
                 </div>

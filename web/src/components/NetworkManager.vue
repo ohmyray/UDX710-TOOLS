@@ -17,6 +17,7 @@ const { success, error } = useToast()
 const systemInfo = inject('systemInfo')
 
 const airplaneMode = ref(false)
+const togglingAirplane = ref(false)
 const selectedNetworkMode = ref('')
 const currentSlot = ref('slot1')
 const simSlots = ref([])
@@ -34,6 +35,7 @@ async function detectSimSlots() {
       : [{ id: currentSlot.value || 'slot1', ril: '', present: false, iccid: '' }]
   } catch (err) {
     simSlots.value = [{ id: currentSlot.value || 'slot1', ril: '', present: false, iccid: '' }]
+    error(err.message || '读取 SIM 卡槽失败')
   } finally {
     slotsLoading.value = false
   }
@@ -57,7 +59,10 @@ const networkModes = [
 
 watch(() => systemInfo.value, (info) => {
   if (info) {
-    airplaneMode.value = info.airplane_mode === true || info.airplane_mode === 1
+    /* 切换中不覆盖，避免 30s 轮询的旧状态把用户刚点的开关弹回去 */
+    if (!togglingAirplane.value) {
+      airplaneMode.value = info.airplane_mode === true || info.airplane_mode === 1
+    }
     currentSlot.value = info.sim_slot || 'slot1'
     if (info.select_network_mode) {
       if (info.select_network_mode.includes('LTE only')) selectedNetworkMode.value = 'lte_only'
@@ -69,12 +74,16 @@ watch(() => systemInfo.value, (info) => {
 }, { immediate: true })
 
 async function handleAirplaneToggle() {
+  if (togglingAirplane.value) return
+  togglingAirplane.value = true
   try {
     await toggleAirplaneMode(airplaneMode.value)
     success(airplaneMode.value ? t('network.airplaneModeOn') : t('network.airplaneModeOff'))
   } catch (err) {
     airplaneMode.value = !airplaneMode.value
     error(t('network.switchFailed'))
+  } finally {
+    togglingAirplane.value = false
   }
 }
 
@@ -202,7 +211,7 @@ onMounted(() => {
             </div>
           </div>
           <label class="relative cursor-pointer">
-            <input type="checkbox" v-model="airplaneMode" @change="handleAirplaneToggle" class="sr-only peer">
+            <input type="checkbox" v-model="airplaneMode" @change="handleAirplaneToggle" :disabled="togglingAirplane" class="sr-only peer">
             <div class="w-14 h-7 bg-slate-300 dark:bg-white/20 rounded-full peer peer-checked:bg-blue-500 transition-colors"></div>
             <div class="absolute top-0.5 left-0.5 w-6 h-6 bg-white rounded-full shadow transition-transform peer-checked:translate-x-7"></div>
           </label>

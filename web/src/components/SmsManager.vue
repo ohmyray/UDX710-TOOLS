@@ -19,6 +19,7 @@ const showDialog = ref(false)
 const replyContent = ref('')
 const newSms = ref({ recipient: '', content: '' })
 const sendStatus = ref({ show: false, success: false, message: '' })
+const sending = ref(false)
 const smsConfig = ref({ max_count: 50, max_sent_count: 10 })
 const smsFixEnabled = ref(false)
 const smsFixLoading = ref(false)
@@ -136,14 +137,12 @@ async function fetchSmsFixStatus() {
 async function toggleSmsFix() {
   smsFixLoading.value = true
   const newValue = smsFixEnabled.value  // v-model 已经更新了值
-  console.log('[SMS Fix] 设置为:', newValue)
   try {
     const res = await authFetch('/api/sms/fix', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: newValue })
     })
     const result = await res.json()
-    console.log('[SMS Fix] API返回:', result)
     if (result.status === 'success') {
       showStatus(true, result.message)
     } else {
@@ -152,7 +151,7 @@ async function toggleSmsFix() {
       showStatus(false, result.error || '设置失败')
     }
   } catch (e) { 
-    console.error('[SMS Fix] 错误:', e)
+    console.error('设置短信修复失败:', e)
     smsFixEnabled.value = !newValue  // 回滚
     showStatus(false, '设置失败') 
   }
@@ -224,23 +223,28 @@ function showStatus(success, message) {
 }
 
 async function sendReply() {
-  if (!replyContent.value.trim()) return
+  if (!replyContent.value.trim() || sending.value) return
+  sending.value = true
   try {
     const result = await sendSmsApi(currentMessage.value.sender, replyContent.value)
     if (result.status === 'success') {
       showStatus(true, t('sms.replySent')); replyContent.value = ''; fetchSentList()
     } else showStatus(false, result.error || t('sms.sendFailed'))
   } catch (e) { showStatus(false, t('sms.sendFailed')) }
+  finally { sending.value = false }
 }
 
 async function sendNewSms() {
   if (!newSms.value.recipient.trim() || !newSms.value.content.trim()) { showStatus(false, t('sms.fillComplete')); return }
+  if (sending.value) return
+  sending.value = true
   try {
     const result = await sendSmsApi(newSms.value.recipient, newSms.value.content)
     if (result.status === 'success') {
       showStatus(true, t('sms.sendSuccess')); newSms.value = { recipient: '', content: '' }; fetchSentList()
     } else showStatus(false, result.error || t('sms.sendFailed'))
   } catch (e) { showStatus(false, t('sms.sendFailed')) }
+  finally { sending.value = false }
 }
 
 function applyTemplate(platform) {
@@ -370,7 +374,7 @@ async function saveSmsConfig() {
             <textarea v-model="newSms.content" rows="4" :placeholder="t('sms.contentPlaceholder')" class="w-full px-4 py-3 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-white text-base placeholder-slate-400 dark:placeholder-white/30 focus:border-emerald-500/50 focus:outline-none transition-all resize-none"></textarea>
             <div class="text-right text-slate-400 dark:text-white/40 text-xs mt-1">{{ newSms.content.length }} {{ t('sms.characters') }}</div>
           </div>
-          <button @click="sendNewSms" class="px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-medium rounded-xl hover:shadow-lg hover:shadow-emerald-500/30 transition-all">{{ t('sms.sendSms') }}</button>
+          <button @click="sendNewSms" :disabled="sending" class="px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-medium rounded-xl hover:shadow-lg hover:shadow-emerald-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed">{{ t('sms.sendSms') }}</button>
         </div>
       </div>
       <div class="rounded-3xl bg-white dark:bg-white/5 backdrop-blur border border-slate-200 dark:border-white/10 p-6">
@@ -553,7 +557,7 @@ async function saveSmsConfig() {
             </div>
             <div class="p-6 border-t border-slate-200 dark:border-white/10 flex justify-end space-x-3">
               <button @click="deleteMessage(currentMessage?.id)" class="px-4 py-2 bg-red-500/20 text-red-600 dark:text-red-400 rounded-xl hover:bg-red-500/30 transition-all border border-red-500/30">{{ t('sms.delete') }}</button>
-              <button @click="sendReply" :disabled="!replyContent.trim()" class="px-6 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-medium rounded-xl hover:shadow-lg hover:shadow-emerald-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed">{{ t('sms.sendReply') }}</button>
+              <button @click="sendReply" :disabled="sending || !replyContent.trim()" class="px-6 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-medium rounded-xl hover:shadow-lg hover:shadow-emerald-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed">{{ t('sms.sendReply') }}</button>
             </div>
           </div>
         </div>

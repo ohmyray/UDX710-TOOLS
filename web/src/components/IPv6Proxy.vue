@@ -61,6 +61,7 @@ const config = ref({
   webhook_body: '',
   webhook_headers: ''
 })
+const configSaving = ref(false)
 const rules = ref([])
 const status = ref({
   running: 0,
@@ -155,6 +156,8 @@ async function saveConfig() {
 
 // 切换开机自启动
 async function toggleAutoStart() {
+  if (configSaving.value) return
+  configSaving.value = true
   try {
     const res = await fetch('/api/ipv6-proxy/config', {
       method: 'POST',
@@ -166,11 +169,15 @@ async function toggleAutoStart() {
   } catch (e) {
     error(e.message)
     config.value.auto_start = config.value.auto_start ? 0 : 1
+  } finally {
+    configSaving.value = false
   }
 }
 
 // 切换定时发送
 async function toggleSendEnabled() {
+  if (configSaving.value) return
+  configSaving.value = true
   try {
     const res = await fetch('/api/ipv6-proxy/config', {
       method: 'POST',
@@ -182,6 +189,8 @@ async function toggleSendEnabled() {
   } catch (e) {
     error(e.message)
     config.value.send_enabled = config.value.send_enabled ? 0 : 1
+  } finally {
+    configSaving.value = false
   }
 }
 
@@ -641,7 +650,7 @@ onUnmounted(() => {
               </div>
             </div>
             <label class="relative cursor-pointer">
-              <input type="checkbox" v-model="config.auto_start" :true-value="1" :false-value="0" @change="toggleAutoStart" class="sr-only peer">
+              <input type="checkbox" v-model="config.auto_start" :true-value="1" :false-value="0" @change="toggleAutoStart" :disabled="configSaving" class="sr-only peer">
               <div class="w-12 h-6 bg-slate-300 dark:bg-white/20 rounded-full peer peer-checked:bg-green-500 transition-all"></div>
               <div class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform peer-checked:translate-x-6"></div>
             </label>
@@ -670,7 +679,7 @@ onUnmounted(() => {
             </div>
           </div>
           <label class="relative cursor-pointer">
-            <input type="checkbox" v-model="config.send_enabled" :true-value="1" :false-value="0" @change="toggleSendEnabled" class="sr-only peer">
+            <input type="checkbox" v-model="config.send_enabled" :true-value="1" :false-value="0" @change="toggleSendEnabled" :disabled="configSaving" class="sr-only peer">
             <div class="w-12 h-6 bg-slate-300 dark:bg-white/20 rounded-full peer peer-checked:bg-amber-500 transition-all"></div>
             <div class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform peer-checked:translate-x-6"></div>
           </label>
