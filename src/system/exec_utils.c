@@ -72,16 +72,6 @@ int run_command(char *output, size_t size, const char *cmd, ...) {
     return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : -1;
 }
 
-int run_command_timeout(int timeout_sec, char *output, size_t size, const char *cmd, ...) {
-    /* 简化实现：直接调用 run_command */
-    /* TODO: 实现真正的超时机制 */
-    va_list args;
-    va_start(args, cmd);
-    int ret = run_command(output, size, cmd, args);
-    va_end(args);
-    return ret;
-}
-
 void device_reboot(void) {
     char buf[64];
     run_command(buf, sizeof(buf), "reboot", NULL);

@@ -25,17 +25,6 @@ extern "C" {
 int run_command(char *output, size_t size, const char *cmd, ...);
 
 /**
- * @brief 带超时执行命令
- * @param timeout_sec 超时秒数
- * @param output 输出缓冲区
- * @param size 缓冲区大小
- * @param cmd 命令
- * @param ... 参数列表 (以 NULL 结尾)
- * @return 0 成功, -1 失败
- */
-int run_command_timeout(int timeout_sec, char *output, size_t size, const char *cmd, ...);
-
-/**
  * @brief 设备重启
  */
 void device_reboot(void);
