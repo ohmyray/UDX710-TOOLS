@@ -43,6 +43,7 @@ static pthread_mutex_t g_ipv6_proxy_mutex = PTHREAD_MUTEX_INITIALIZER;
 static int g_ipv6_proxy_initialized = 0;
 static IPv6ProxyConfig g_current_config = {0};
 static guint g_send_timer_id = 0;
+static guint g_startup_timer_id = 0; /* 开机一次性发送定时器，需可取消 */
 static volatile int g_service_running = 0;
 
 /* 子进程PID数组 */
@@ -588,7 +589,8 @@ static gboolean send_timer_callback(gpointer user_data) {
 /* 开机延迟发送回调（一次性） */
 static gboolean send_startup_ipv6_callback(gpointer user_data) {
   (void)user_data;
-  printf("[IPv6Proxy] 设备已启动15秒，开始发送IPv6地址\n");
+  g_startup_timer_id = 0;
+  printf("[IPv6Proxy] 开机延迟发送 IPv6 地址\n");
   do_send_ipv6(1);        /* 失败重试 */
   return G_SOURCE_REMOVE; /* 只执行一次 */
 }
@@ -611,7 +613,12 @@ static void cancel_send_timer(void) {
   if (g_send_timer_id > 0) {
     g_source_remove(g_send_timer_id);
     g_send_timer_id = 0;
-    printf("[IPv6Proxy] 定时器已取消\n");
+    printf("[IPv6Proxy] 周期定时器已取消\n");
+  }
+  if (g_startup_timer_id > 0) {
+    g_source_remove(g_startup_timer_id);
+    g_startup_timer_id = 0;
+    printf("[IPv6Proxy] 开机发送定时器已取消\n");
   }
 }
 
@@ -901,11 +908,12 @@ int ipv6_proxy_init(const char *db_path) {
   /* 设置定时器 */
   setup_send_timer();
 
-  /* 开机发送一次（延迟15秒，等待设备完全启动） */
+  /* 开机发送一次（延迟 120 秒，等待网络与 webhook 就绪） */
   if (g_current_config.send_enabled &&
       strlen(g_current_config.webhook_url) > 0) {
-    printf("[IPv6Proxy] 开机后15秒发送IPv6地址\n");
-    g_timeout_add_seconds(120, (GSourceFunc)send_startup_ipv6_callback, NULL);
+    printf("[IPv6Proxy] 开机 120 秒后发送 IPv6 地址\n");
+    g_startup_timer_id =
+        g_timeout_add_seconds(120, send_startup_ipv6_callback, NULL);
   }
 
   g_ipv6_proxy_initialized = 1;

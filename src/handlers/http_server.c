@@ -535,6 +535,7 @@ int http_server_start(const char *port) {
 void http_server_stop(void) {
   g_running = 0;
   mg_mgr_free(&g_mgr);
+  ipv6_proxy_deinit(); /* 先取消发送定时器，避免回调在 D-Bus 关闭后触发 */
   sms_deinit();
   close_dbus();
   printf("服务器已停止\n");
